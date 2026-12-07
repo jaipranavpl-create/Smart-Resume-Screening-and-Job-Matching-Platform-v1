@@ -1,0 +1,24 @@
+{
+  "Python": [{"id":"python-tutorial","title":"The Python Tutorial","url":"https://docs.python.org/3/tutorial/"}],
+  "JavaScript": [{"id":"mdn-javascript","title":"MDN JavaScript Guide","url":"https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"}],
+  "TypeScript": [{"id":"typescript-handbook","title":"TypeScript Handbook","url":"https://www.typescriptlang.org/docs/handbook/intro.html"}],
+  "React": [{"id":"react-learn","title":"React Learn","url":"https://react.dev/learn"}],
+  "Node.js": [{"id":"node-learn","title":"Node.js Learn","url":"https://nodejs.org/en/learn"}],
+  "SQL": [{"id":"sqlbolt","title":"SQLBolt interactive lessons","url":"https://sqlbolt.com/"}],
+  "PostgreSQL": [{"id":"postgres-tutorial","title":"PostgreSQL Tutorial","url":"https://www.postgresql.org/docs/current/tutorial.html"}],
+  "Git": [{"id":"git-book","title":"Pro Git book","url":"https://git-scm.com/book/en/v2"}],
+  "HTML": [{"id":"mdn-html","title":"MDN HTML basics","url":"https://developer.mozilla.org/en-US/docs/Learn/Getting_started_with_the_web/HTML_basics"}],
+  "CSS": [{"id":"mdn-css","title":"MDN CSS first steps","url":"https://developer.mozilla.org/en-US/docs/Learn/CSS/First_steps"}],
+  "AWS": [{"id":"aws-skill-builder","title":"AWS Skill Builder free digital training","url":"https://skillbuilder.aws/"}],
+  "Azure": [{"id":"azure-learn","title":"Microsoft Learn for Azure","url":"https://learn.microsoft.com/en-us/training/azure/"}],
+  "GCP": [{"id":"google-cloud-training","title":"Google Cloud Skills Boost","url":"https://www.cloudskillsboost.google/"}],
+  "Excel": [{"id":"microsoft-excel-help","title":"Microsoft Excel help and learning","url":"https://support.microsoft.com/excel"}],
+  "Data Analysis": [{"id":"kaggle-learn","title":"Kaggle Learn","url":"https://www.kaggle.com/learn"}],
+  "Machine Learning": [{"id":"scikit-learn-tutorial","title":"Scikit-learn tutorials","url":"https://scikit-learn.org/stable/tutorial/index.html"}],
+  "Communication": [{"id":"openlearn-communication","title":"OpenLearn: communication skills","url":"https://www.open.edu/openlearn/money-business/leadership-management/communication-skills-workplace/content-section-0"}],
+  "Project Management": [{"id":"asana-project-guide","title":"Asana project management resources","url":"https://asana.com/resources/project-management"}],
+  "general": [
+    {"id":"github-skills","title":"GitHub Skills guided projects","url":"https://skills.github.com/"},
+    {"id":"freecodecamp","title":"freeCodeCamp free learning paths","url":"https://www.freecodecamp.org/learn/"}
+  ]
+}

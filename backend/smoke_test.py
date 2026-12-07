@@ -182,6 +182,13 @@ def main():
     assert review["score"] == expected_score
     no_target_review=request("/resume/review","POST",{"target_job_id":None},token=ct)
     assert no_target_review["missing_keywords"] == [] and "Select a vacancy" in no_target_review["keyword_message"]
+    assistant=request("/assistant","POST",{"message":"Which listed skill gap should I practice first?","target_job_id":created_job,"history":[]},token=ct)
+    assert isinstance(assistant["answer"],str) and assistant["answer"].strip() and len(assistant["answer"])<=2000
+    roadmap=request("/roadmap","POST",{"target_job_id":created_job},token=ct)
+    assert roadmap["source"] in {"ollama","local-template"} and isinstance(roadmap["weeks"],list) and roadmap["weeks"]
+    assert all(week["resources"] and all(resource["url"].startswith("https://") for resource in week["resources"]) for week in roadmap["weeks"])
+    request("/assistant","POST",{"message":"Test","history":[]},token=rt,expected=403)
+    request("/roadmap","POST",{"target_job_id":created_job},token=rt,expected=403)
     if llm_health["reachable"] and llm_health["model_installed"]:
         assert review["review_source"] == "ollama", review
     match = request(f"/jobs/{created_job}/match", token=ct)

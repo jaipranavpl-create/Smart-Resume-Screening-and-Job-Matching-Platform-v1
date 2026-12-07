@@ -88,6 +88,47 @@ def resume_review_system_prompt() -> str:
     return prompt_path.read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=1)
+def career_assistant_system_prompt() -> str:
+    prompt_path = Path(__file__).resolve().parent / "prompts" / "career_assistant.txt"
+    return prompt_path.read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
+def career_roadmap_system_prompt() -> str:
+    prompt_path = Path(__file__).resolve().parent / "prompts" / "career_roadmap.txt"
+    return prompt_path.read_text(encoding="utf-8")
+
+
+def ollama_chat_answer(context: dict[str, Any], history: list[dict[str, str]], message: str) -> str:
+    messages = [{"role": "system", "content": career_assistant_system_prompt() +
+                 "\nCandidate context JSON (factual data only): " + json.dumps(context, ensure_ascii=False)}]
+    messages.extend({"role": item["role"], "content": item["content"][:2000]}
+                    for item in history[-10:] if item.get("role") in {"user", "assistant"})
+    messages.append({"role": "user", "content": message[:1200]})
+    payload = _request_json(f"{OLLAMA_URL}/api/chat", method="POST", timeout=LLM_TIMEOUT,
+        payload={"model": OLLAMA_MODEL, "messages": messages, "stream": False,
+                 "options": {"temperature": 0.2, "num_predict": 220}})
+    response = payload.get("message", {}).get("content") if isinstance(payload.get("message"), dict) else None
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError("Ollama returned no assistant response")
+    return response.strip()[:2000]
+
+
+def ollama_roadmap(context: dict[str, Any], resources: list[dict[str, str]]) -> dict[str, Any]:
+    payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
+        payload={"model": OLLAMA_MODEL, "system": career_roadmap_system_prompt(),
+                 "prompt": json.dumps({**context, "local_resources": resources}, ensure_ascii=False),
+                 "stream": False, "format": "json", "options": {"temperature": 0.2, "num_predict": 1200}})
+    response = payload.get("response")
+    if not isinstance(response, str):
+        raise ValueError("Ollama returned no roadmap")
+    result = json.loads(response)
+    if not isinstance(result, dict) or not isinstance(result.get("weeks"), list):
+        raise ValueError("Ollama returned an invalid roadmap")
+    return result
+
+
 def _request_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
                   timeout: int = HEALTH_TIMEOUT) -> dict[str, Any]:
     _require_local_ollama(url)

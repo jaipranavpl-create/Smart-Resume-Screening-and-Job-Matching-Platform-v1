@@ -20,6 +20,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 from typing import Any, Iterator
@@ -466,6 +467,21 @@ class ParsedResumeUpdate(BaseModel):
 
 class ResumeReviewInput(BaseModel):
     target_job_id: str | None = Field(default=None, max_length=200)
+
+
+class AssistantHistoryMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class AssistantInput(BaseModel):
+    message: str = Field(min_length=1, max_length=1200)
+    target_job_id: str | None = Field(default=None, max_length=200)
+    history: list[AssistantHistoryMessage] = Field(default_factory=list, max_length=10)
+
+
+class RoadmapInput(BaseModel):
+    target_job_id: str = Field(min_length=1, max_length=200)
 
 
 def extract_resume(filename: str, data: bytes) -> str:
@@ -1469,3 +1485,97 @@ def admin_metrics(user: dict = Depends(require_roles("admin"))):
     with connect() as db:
         counts={table:db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("users","jobs","resumes","applications")}
     return counts
+
+
+@app.post("/api/assistant")
+def career_assistant(payload: AssistantInput, user: dict = Depends(require_roles("candidate"))):
+    with connect() as db:
+        resume=fetch_latest_resume(db,user["id"])
+        target_row=None
+        if payload.target_job_id:
+            target_row=db.execute("SELECT * FROM jobs WHERE id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)",
+                (payload.target_job_id,utcnow().isoformat())).fetchone()
+            if not target_row:
+                raise HTTPException(404,"Selected target job is no longer available")
+    skills=json.loads(resume["skills_json"] or "[]")
+    target_job=row_job(target_row) if target_row else None
+    match=compute_match(resume["extracted_text"],skills,target_job) if target_job else None
+    entities=json.loads(resume["entities_json"] or "{}")
+    context={"resume_text":resume["extracted_text"][:8000], "parsed_skills":skills[:80],
+        "qualification":entities.get("qualification",{}),
+        "target_job":({"title":target_job["title"],"company":target_job["company"],"skills":target_job.get("skills",[])} if target_job else None),
+        "matched_skills":match["matched_skills"] if match else [],
+        "skill_gaps":match["missing_skills"] if match else [],
+        "match_score":match["score"] if match else None}
+    history=[item.model_dump() for item in payload.history[-10:]]
+    try:
+        answer=llm.ollama_chat_answer(context,history,payload.message.strip())
+    except Exception as exc:
+        print(f"Local career assistant unavailable: {type(exc).__name__}")
+        raise HTTPException(503,"Career assistant is unavailable because local Ollama could not respond. Start Ollama and try again; resume data was not sent to an external service.") from exc
+    return {"answer":answer,"target_job_id":payload.target_job_id,"model":llm.OLLAMA_MODEL}
+
+
+@lru_cache(maxsize=1)
+def learning_resource_index() -> dict[str, list[dict[str, str]]]:
+    path=Path(__file__).resolve().parent / "resources" / "learning_resources.json"
+    payload=json.loads(path.read_text(encoding="utf-8"))
+    return {str(skill).casefold(): resources for skill,resources in payload.items() if isinstance(resources,list)}
+
+
+@app.post("/api/roadmap")
+def career_roadmap(payload: RoadmapInput, user: dict = Depends(require_roles("candidate"))):
+    with connect() as db:
+        resume=fetch_latest_resume(db,user["id"])
+        job_row=db.execute("SELECT * FROM jobs WHERE id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)",
+            (payload.target_job_id,utcnow().isoformat())).fetchone()
+        if not job_row:
+            raise HTTPException(404,"Selected target job is no longer available")
+    job=row_job(job_row)
+    skills=json.loads(resume["skills_json"] or "[]")
+    match=compute_match(resume["extracted_text"],skills,job)
+    gaps=list(dict.fromkeys(canonical_skill(skill) for skill in match["missing_skills"]))[:6]
+    resource_index=learning_resource_index()
+    general=resource_index.get("general",[])
+    resources_by_skill={}
+    rag_resources=[]
+    for skill in gaps:
+        found=resource_index.get(skill.casefold(),general)
+        resources_by_skill[skill]=found
+        rag_resources.extend({"for_skill":skill,**resource} for resource in found)
+    if not gaps:
+        resources_by_skill["portfolio"]=general
+        rag_resources=[{"for_skill":"portfolio/interview practice",**resource} for resource in general]
+    context={"target_role":job["title"],"skill_gaps":gaps,"already_matched_skills":match["matched_skills"],
+             "match_score":match["score"]}
+    source="ollama"
+    message="This week-by-week plan uses the target role's skill gaps and Pathway's locally stored free learning resources."
+    try:
+        raw=llm.ollama_roadmap(context,rag_resources)
+    except Exception as exc:
+        print(f"Local roadmap model unavailable: {type(exc).__name__}")
+        raw={"weeks":[]}
+        source="local-template"
+        message="Ollama is unavailable; this plan uses the same skill gaps and local free resources with a simple weekly template."
+
+    allowed_skills=gaps if gaps else ["portfolio/interview practice"]
+    cleaned=[]
+    raw_weeks=raw.get("weeks",[]) if isinstance(raw,dict) else []
+    for index,skill in enumerate(allowed_skills,1):
+        candidate=next((step for step in raw_weeks if isinstance(step,dict) and step.get("skill")==skill),None)
+        allowed_resources=resources_by_skill.get(skill,general)
+        allowed_ids={resource["id"] for resource in allowed_resources}
+        ids=candidate.get("resource_ids",[]) if candidate else []
+        ids=[value for value in ids if isinstance(value,str) and value in allowed_ids]
+        goal=candidate.get("goal") if candidate and isinstance(candidate.get("goal"),str) else "Build practical familiarity with this skill."
+        tasks=candidate.get("tasks",[]) if candidate else []
+        tasks=[task.strip()[:240] for task in tasks if isinstance(task,str) and task.strip()][:4] if isinstance(tasks,list) else []
+        if not tasks:
+            tasks=[f"Work through the free resource for {skill}.",f"Practice {skill} in a small task related to {job['title']}.","Write down one result or question to review next week."]
+        if not ids:
+            ids=[allowed_resources[0]["id"]] if allowed_resources else []
+        resource_map={resource["id"]:resource for resource in allowed_resources}
+        cleaned.append({"week":index,"skill":skill,"goal":goal[:240],"tasks":tasks,
+                        "resources":[resource_map[resource_id] for resource_id in ids[:3] if resource_id in resource_map]})
+    return {"target_job_id":payload.target_job_id,"target_title":job["title"],"match_score":match["score"],
+            "skill_gaps":gaps,"weeks":cleaned,"source":source,"message":message}

@@ -57,6 +57,12 @@ Then set `OLLAMA_MODEL=pathway-reviewer` in `backend/.env` and restart FastAPI. 
 
 “Keywords to consider” only uses the selected vacancy's explicit skills. Without a selected vacancy, it asks the candidate to choose one and returns no keywords. Previously the page selected the first job automatically; a “Legal” chip could therefore come from that vacancy's structured skills, rather than from the resume. The page now requires an explicit selection and filters model output against that job's exact skills.
 
+## Career assistant and roadmap
+
+Candidates can use the AI Career Assistant page. `POST /api/assistant` uses the latest parsed resume, candidate skills, optional selected vacancy, and calculated skill gaps as context for a short Ollama chat answer. The browser keeps the visible conversation history in memory for the current page session and submits only the last 10 messages. If Ollama is unavailable, the endpoint returns a clear 503 response; the UI keeps the conversation and displays the error. Resume context is restricted to loopback Ollama by code.
+
+The Career roadmap page requires an explicitly selected vacancy. `POST /api/roadmap` retrieves free learning resources from `backend/app/resources/learning_resources.json`, adds those resources and the selected role's skill gaps to the local Ollama prompt, and validates returned skill/resource IDs. If Ollama cannot respond, Pathway builds a simple weekly plan from the same local resources. Completed task checkboxes are saved in the browser profile's local storage.
+
 ## Data and files
 
 SQLite and uploaded resume files live under `backend/data` by default and are ignored by version control. Move to PostgreSQL and private object storage for multi-user hosting. Scanned image PDFs are rejected with an OCR explanation; only text-based PDF/DOCX/TXT is parsed in this iteration.

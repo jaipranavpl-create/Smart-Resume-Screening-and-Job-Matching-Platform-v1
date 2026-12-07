@@ -18,7 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.app.main import (LoginInput, compute_match, connect, extract_education_section,
-                              extract_skills, jwt_secret_is_strong, login, login_rate_key,
+                              extract_skills, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
                               resume_score_components)
 from backend.app import llm
 
@@ -27,6 +27,8 @@ RUN = uuid.uuid4().hex[:10]
 candidate_email = f"candidate-{RUN}@example.test"
 recruiter_email = f"recruiter-{RUN}@example.test"
 rate_test_email = f"rate-account-{RUN}@example.test"
+admin_email = f"admin-{RUN}@example.test"
+admin_id = str(uuid.uuid4())
 created_job = None
 
 
@@ -67,6 +69,10 @@ def direct_login_status(client_ip, email):
 
 def main():
     global created_job
+    with connect() as db:
+        db.execute("INSERT INTO users(id,email,full_name,role,password_hash,created_at) VALUES(?,?,?,?,?,?)",
+                   (admin_id, admin_email, "Smoke Admin", "admin", hash_password("Smoke-Admin-Password-123!"), utcnow().isoformat()))
+    admin_token = make_token(admin_id, "admin")
     prod_env = os.environ.copy()
     prod_env.update({"APP_ENV":"production", "JWT_SECRET":"weak-for-smoke-test", "DATABASE_PATH":str(Path(tempfile.gettempdir()) / f"pathway-prod-guard-{RUN}.db")})
     prod_env.pop("ENVIRONMENT", None)
@@ -135,6 +141,11 @@ def main():
     job = request("/jobs", "POST", {"title":"Python Data Analyst","company":"Smoke Check Co","location":"Remote","country":"Worldwide","employment_type":"Full-time","salary":"$90,000","description":"Analyze operational data and build clear reports with Python, SQL, and communication skills.","skills":["Python","SQL","Data Analysis"]}, token=rt, expected=201)
     created_job = job["id"]
     request("/jobs", "POST", {"title":"Unauthorized role","company":"Nope"}, token=ct, expected=403)
+    assert request("/admin/metrics",token=admin_token)["users_total"]>=3
+    assert any(item["id"]==candidate["user"]["id"] for item in request("/admin/users",token=admin_token))
+    assert any(item["id"]==created_job for item in request("/admin/jobs",token=admin_token))
+    request("/admin/metrics",token=rt,expected=403)
+    request(f"/admin/users/{admin_id}","PATCH",{"active":False},token=admin_token,expected=400)
 
     doc = Document()
     doc.add_heading("Alex Candidate", 0)
@@ -204,7 +215,15 @@ def main():
     assert any(j["id"] == created_job for j in request("/saved-jobs", token=ct))
     request(f"/saved-jobs/{created_job}", "DELETE", token=ct, expected=204)
     assert request("/jobs", token=None)["total"] >= 1
-    print(f"Backend smoke check passed: auth, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, applications, recruiter ranking, and saved jobs.")
+    request(f"/admin/jobs/{created_job}","DELETE",token=admin_token)
+    admin_job_rows=request("/admin/jobs",token=admin_token)
+    assert next(item for item in admin_job_rows if item["id"]==created_job)["admin_removed"]
+    request(f"/admin/jobs/{created_job}","PATCH",{"active":True},token=admin_token)
+    assert request("/jobs",token=None)["total"]>=1
+    request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
+    request("/auth/me",token=ct,expected=401)
+    request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":True},token=admin_token)
+    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, applications, recruiter ranking, and saved jobs.")
 
 
 try:
@@ -220,7 +239,7 @@ finally:
         else:
             paths = []
         db.execute("DELETE FROM resumes WHERE user_id IN (SELECT id FROM users WHERE email IN (?,?))", (candidate_email,recruiter_email))
-        db.execute("DELETE FROM users WHERE email IN (?,?)", (candidate_email,recruiter_email))
+        db.execute("DELETE FROM users WHERE email IN (?,?,?)", (candidate_email,recruiter_email,admin_email))
         ip_test_keys = [login_rate_key("ip", "198.51.100.42"), login_rate_key("ip", "198.51.100.43")]
         account_test_keys = [login_rate_key("account", rate_test_email)]
         account_test_keys.extend(login_rate_key("account", f"rate-ip-{RUN}-{attempt}@example.test") for attempt in range(30))

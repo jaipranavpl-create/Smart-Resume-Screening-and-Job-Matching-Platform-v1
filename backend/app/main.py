@@ -223,6 +223,7 @@ def initialize_db() -> None:
             full_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('candidate','recruiter','admin')),
             password_hash TEXT NOT NULL, headline TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
             skills_json TEXT NOT NULL DEFAULT '[]', experience TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1, token_version INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS jobs (
@@ -232,7 +233,7 @@ def initialize_db() -> None:
             skills_json TEXT NOT NULL DEFAULT '[]', apply_url TEXT NOT NULL DEFAULT '', posted_at TEXT NOT NULL DEFAULT '',
             source_credit TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1,
             expires_at TEXT, experience_level TEXT NOT NULL DEFAULT '', work_mode TEXT NOT NULL DEFAULT '',
-            is_government INTEGER NOT NULL DEFAULT 0,
+            is_government INTEGER NOT NULL DEFAULT 0, admin_removed INTEGER NOT NULL DEFAULT 0,
             owner_id TEXT REFERENCES users(id), created_at TEXT NOT NULL,
             UNIQUE(source, source_id)
         );
@@ -285,12 +286,15 @@ def initialize_db() -> None:
             db.execute("ALTER TABLE users ADD COLUMN experience TEXT NOT NULL DEFAULT ''")
         if "token_version" not in user_columns:
             db.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
+        if "active" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
         job_columns={r["name"] for r in db.execute("PRAGMA table_info(jobs)").fetchall()}
         for column, declaration in {
             "expires_at": "TEXT",
             "experience_level": "TEXT NOT NULL DEFAULT ''",
             "work_mode": "TEXT NOT NULL DEFAULT ''",
             "is_government": "INTEGER NOT NULL DEFAULT 0",
+            "admin_removed": "INTEGER NOT NULL DEFAULT 0",
         }.items():
             if column not in job_columns:
                 db.execute(f"ALTER TABLE jobs ADD COLUMN {column} {declaration}")
@@ -382,7 +386,7 @@ def current_user(request: Request, credentials: HTTPAuthorizationCredentials | N
         raise HTTPException(status_code=401, detail="Sign in to continue")
     claims = decode_token(token)
     with connect() as db:
-        row = db.execute("SELECT * FROM users WHERE id=?", (claims.get("sub"),)).fetchone()
+        row = db.execute("SELECT * FROM users WHERE id=? AND active=1", (claims.get("sub"),)).fetchone()
     if not row:
         raise HTTPException(status_code=401, detail="Account no longer exists")
     if int(claims.get("ver",0)) != int(row["token_version"]):
@@ -447,6 +451,14 @@ class JobInput(BaseModel):
 class StatusInput(BaseModel):
     status: str | None = Field(default=None, pattern="^(applied|review|interview|offer|rejected)$")
     shortlisted: bool | None = None
+
+
+class AdminUserActiveInput(BaseModel):
+    active: bool
+
+
+class AdminJobActiveInput(BaseModel):
+    active: bool
 
 
 class ApplicationNoteInput(BaseModel):
@@ -881,12 +893,12 @@ def store_provider_job(db: sqlite3.Connection, source: str, source_id: str, titl
                        expires_at: str = "") -> bool:
     job_id = f"{source}:{source_id}"
     cur = db.execute("""INSERT INTO jobs(id,source,source_id,title,company,location,country,employment_type,salary,
-        description,skills_json,apply_url,posted_at,source_credit,active,created_at,expires_at,experience_level,work_mode,is_government)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?) ON CONFLICT(source,source_id) DO UPDATE SET
+        description,skills_json,apply_url,posted_at,source_credit,active,admin_removed,created_at,expires_at,experience_level,work_mode,is_government)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0,?,?,?,?,?) ON CONFLICT(source,source_id) DO UPDATE SET
         title=excluded.title,company=excluded.company,location=excluded.location,country=excluded.country,
         employment_type=excluded.employment_type,salary=excluded.salary,description=excluded.description,
         skills_json=excluded.skills_json,apply_url=excluded.apply_url,posted_at=excluded.posted_at,
-        source_credit=excluded.source_credit,active=1,expires_at=excluded.expires_at,
+        source_credit=excluded.source_credit,active=CASE WHEN jobs.admin_removed=1 THEN 0 ELSE 1 END,expires_at=excluded.expires_at,
         experience_level=excluded.experience_level,work_mode=excluded.work_mode,is_government=excluded.is_government""",
         (job_id,source,source_id,title,company,location,country,employment_type,salary,description,
          json.dumps(skills),apply_url,posted_at,credit,utcnow().isoformat(),expires_at,experience_level,work_mode,int(is_government)))
@@ -1029,7 +1041,7 @@ def login(payload: LoginInput, response: Response, request: Request):
         blocked = ip_failures >= LOGIN_MAX_FAILURES_PER_IP or account_failures >= LOGIN_MAX_FAILURES_PER_ACCOUNT
         if not blocked:
             row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-            valid = bool(row and verify_password(payload.password,row["password_hash"]))
+            valid = bool(row and row["active"] and verify_password(payload.password,row["password_hash"]))
             if valid:
                 db.execute("DELETE FROM login_attempts WHERE account_key=?", (account_key,))
             else:
@@ -1483,8 +1495,82 @@ def unsave_job(job_id: str, user: dict = Depends(current_user)):
 @app.get("/api/admin/metrics")
 def admin_metrics(user: dict = Depends(require_roles("admin"))):
     with connect() as db:
-        counts={table:db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("users","jobs","resumes","applications")}
+        counts={"users_total":db.execute("SELECT COUNT(*) FROM users").fetchone()[0],
+                "users_active":db.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0],
+                "candidates":db.execute("SELECT COUNT(*) FROM users WHERE role='candidate'").fetchone()[0],
+                "recruiters":db.execute("SELECT COUNT(*) FROM users WHERE role='recruiter'").fetchone()[0],
+                "admins":db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0],
+                "jobs_total":db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
+                "jobs_active":db.execute("SELECT COUNT(*) FROM jobs WHERE active=1").fetchone()[0],
+                "applications":db.execute("SELECT COUNT(*) FROM applications").fetchone()[0],
+                "resumes":db.execute("SELECT COUNT(*) FROM resumes").fetchone()[0]}
+        match_rows=db.execute("""SELECT a.resume_id,r.extracted_text AS resume_text,r.skills_json AS resume_skills,j.*
+            FROM applications a JOIN jobs j ON j.id=a.job_id
+            LEFT JOIN resumes r ON r.id=a.resume_id
+            WHERE r.id IS NOT NULL ORDER BY a.created_at DESC LIMIT 500""").fetchall()
+    scores=[]
+    for row in match_rows:
+        scores.append(compute_match(row["resume_text"] or "",json.loads(row["resume_skills"] or "[]"),row_job(row))["score"])
+    counts["average_match_score"]=round(sum(scores)/len(scores),2) if scores else None
+    counts["scored_applications"]=len(scores)
     return counts
+
+
+@app.get("/api/admin/users")
+def admin_users(limit: int = Query(200, ge=1, le=500), user: dict = Depends(require_roles("admin"))):
+    with connect() as db:
+        rows=db.execute("SELECT id,email,full_name,role,active,created_at FROM users ORDER BY created_at DESC LIMIT ?",(limit,)).fetchall()
+    return [{**dict(row),"active":bool(row["active"])} for row in rows]
+
+
+@app.patch("/api/admin/users/{user_id}")
+def set_admin_user_active(user_id: str, payload: AdminUserActiveInput,
+                          user: dict = Depends(require_roles("admin"))):
+    if user_id==user["id"] and not payload.active:
+        raise HTTPException(400,"You cannot deactivate your own administrator account")
+    with connect() as db:
+        target=db.execute("SELECT id,role,active FROM users WHERE id=?",(user_id,)).fetchone()
+        if not target:
+            raise HTTPException(404,"User not found")
+        if not payload.active and target["role"]=="admin":
+            active_admins=db.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1").fetchone()[0]
+            if active_admins<=1:
+                raise HTTPException(409,"The last active administrator cannot be deactivated")
+        increment=0 if payload.active or not target["active"] else 1
+        db.execute("UPDATE users SET active=?,token_version=token_version+? WHERE id=?",
+                   (int(payload.active),increment,user_id))
+    return {"id":user_id,"active":payload.active,"message":"User access updated."}
+
+
+@app.get("/api/admin/jobs")
+def admin_jobs(limit: int = Query(200, ge=1, le=500), user: dict = Depends(require_roles("admin"))):
+    with connect() as db:
+        rows=db.execute("SELECT id,title,company,source,active,admin_removed,posted_at,created_at FROM jobs ORDER BY created_at DESC LIMIT ?",(limit,)).fetchall()
+    return [{**dict(row),"active":bool(row["active"]),"admin_removed":bool(row["admin_removed"])} for row in rows]
+
+
+@app.delete("/api/admin/jobs/{job_id}")
+def remove_admin_job(job_id: str, user: dict = Depends(require_roles("admin"))):
+    with connect() as db:
+        row=db.execute("SELECT id FROM jobs WHERE id=?",(job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404,"Job not found")
+        # Soft removal preserves application/history foreign keys and keeps the
+        # role hidden even if a public feed refresh sees it again.
+        db.execute("UPDATE jobs SET active=0,admin_removed=1 WHERE id=?",(job_id,))
+    return {"id":job_id,"active":False,"message":"Job removed from the active feed."}
+
+
+@app.patch("/api/admin/jobs/{job_id}")
+def set_admin_job_active(job_id: str, payload: AdminJobActiveInput,
+                         user: dict = Depends(require_roles("admin"))):
+    with connect() as db:
+        row=db.execute("SELECT id FROM jobs WHERE id=?",(job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404,"Job not found")
+        db.execute("UPDATE jobs SET active=?,admin_removed=? WHERE id=?",
+                   (int(payload.active),int(not payload.active),job_id))
+    return {"id":job_id,"active":payload.active}
 
 
 @app.post("/api/assistant")

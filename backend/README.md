@@ -19,6 +19,16 @@ Copy `backend/.env.example` to `.env`. For production, set `APP_ENV=production`,
 
 Password recovery uses single-use, 30-minute hashed reset tokens and sends links through SMTP. Set `SMTP_HOST`, `SMTP_PORT`, optional credentials, `SMTP_FROM`, and `PUBLIC_APP_URL` in `.env`; reset requests return the same message whether or not an account exists. Without SMTP configured, recovery mail is disabled. A password reset invalidates existing sessions.
 
+## First administrator and admin dashboard
+
+Create the first administrator from the project root after installing dependencies and configuring the local database:
+
+```powershell
+python -m backend.create_admin
+```
+
+The script asks for the email, display name, and a 16-character-minimum password using a hidden prompt. It stores only the existing PBKDF2 password hash and refuses to run if any administrator already exists. Do not put an admin password in a command argument or commit it to `.env`. Admin accounts cannot be registered through the public sign-up form. Sign in with the new account to see the Admin dashboard. It displays account/job/application counts and the average match score for applications that have a stored resume; administrators can deactivate accounts (which revokes active sessions) and soft-remove or restore jobs. Job removal preserves application history and survives public-feed refreshes.
+
 ## Job data
 
 `POST /api/jobs/sync` imports public listings from Arbeitnow and its UK feed. Listings show source and posting date, default to a 45-day expiry when the provider gives no closing date, and are deactivated when a complete provider refresh no longer includes them. Operator-configured Greenhouse public job boards can be added through `GREENHOUSE_BOARDS=Employer:board-token,Another Employer:board-token`; employers have separate board tokens, so this does not create a complete worldwide feed. Refreshes are cached for six hours and original apply links and provider attribution are retained. Confirm providers' commercial-use terms before public/commercial launch. Indian government portals are returned as direct official links in `GET /api/jobs/sources`; the pages are not scraped because a consolidated, documented public feed was not verified. Use the authority's own application page to apply and confirm deadlines there.

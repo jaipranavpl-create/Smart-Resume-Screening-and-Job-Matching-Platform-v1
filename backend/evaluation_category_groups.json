@@ -1,0 +1,18 @@
+{
+  "Finance & Business": [
+    "ACCOUNTANT",
+    "BANKING",
+    "BUSINESS-DEVELOPMENT",
+    "CONSULTANT",
+    "FINANCE",
+    "HR",
+    "PUBLIC-RELATIONS",
+    "SALES"
+  ],
+  "Legal": ["ADVOCATE"],
+  "Agriculture": ["AGRICULTURE"],
+  "Creative & Media": ["APPAREL", "ARTS", "DESIGNER", "DIGITAL-MEDIA"],
+  "Engineering & Operations": ["AUTOMOBILE", "AVIATION", "BPO", "CHEF", "CONSTRUCTION", "ENGINEERING"],
+  "Health & Fitness": ["FITNESS", "HEALTHCARE"],
+  "IT & Education": ["INFORMATION-TECHNOLOGY", "TEACHER"]
+}

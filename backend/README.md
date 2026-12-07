@@ -13,6 +13,15 @@ python -m uvicorn backend.app.main:app --reload --port 8000
 
 The API health check is `http://localhost:8000/api/health`; interactive API docs are at `http://localhost:8000/docs`.
 
+In a second terminal at the project root, install and run the React frontend:
+
+```powershell
+npm install
+npm run dev -- --host 127.0.0.1
+```
+
+Open `http://localhost:5173`. Use `npm run build` to produce the frontend production build. The Vite development server proxies `/api` requests to FastAPI on port 8000.
+
 ## Security/configuration
 
 Copy `backend/.env.example` to `.env`. For production, set `APP_ENV=production`, set `JWT_SECRET` to a randomly generated value of at least 32 bytes (for example, `python -c "import secrets; print(secrets.token_urlsafe(48))"`), and configure a bootstrap administrator email/password. Startup refuses the development fallback or weak secrets. Passwords are PBKDF2-HMAC-SHA256 hashed with per-user salts. Login failures are rate-limited per client IP and per account over a 15-minute window. Admins cannot be self-registered. Use HTTPS, a managed database, private object storage, and backups before public deployment.
@@ -82,3 +91,29 @@ Candidates can delete every stored resume from Resume insights. The endpoint rem
 ## Real-data evaluation
 
 `python -m backend.evaluate_consent_dataset path\to\consented.jsonl` reports aggregate skill extraction recall, precision@3, recall@3, and NDCG@5. It requires 30–50 resume records, `consent: true` on each, readable `resume_text`, and at least two labeled jobs with one `relevant: true`. Each job uses `job_id`, `title`, `description`, `skills`, and `relevant`. Do not commit names, emails, phone numbers, or raw resumes; keep evaluation data private and report aggregates only. No real consented evaluation data is included in this repository, so project accuracy must not be claimed until a suitable dataset is supplied and reviewed.
+
+### Full local Kaggle category evaluation
+
+The full Kaggle dataset is expected under `data/resume-dataset/` and is ignored by Git. Install the optional NLP requirements and ensure the configured Sentence-BERT weights are already cached locally. Start local Ollama with the configured review model installed, then run from the project root:
+
+```powershell
+python -m backend.evaluate_full_resume_dataset
+```
+
+The script processes every labeled CSV row (Pathway text extraction on CSV text first, then the matching PDF if the text is missing or unreadable), requires Sentence-BERT readiness, and uses a fixed seed 42 stratified 80/20 split. It stops instead of downloading/falling back if embeddings are unavailable. Results include top-1/top-3 accuracy, macro F1, per-category metrics, confusion matrices and the five most confused pairs for the original classes and the 7 broader groups in `backend/evaluation_category_groups.json`. It exports a 30-resume skills audit. It runs local Ollama review on ten resumes after stripping the header/contact details; the CSV stores only scores, model feedback, anonymous row IDs and categories. The tracked aggregate-only summary is `backend/evaluation_report.md`; detailed per-row files stay under ignored `backend/evaluation_results/`.
+
+These are resume-category classification results, not job-match accuracy or hiring outcomes. Inspect the 30-row skills audit manually to calculate extraction precision/recall; do not describe those values until the labels are reviewed.
+
+### Labeled resume-job pairs
+
+Copy `backend/resume_job_pairs_template.csv` to the ignored `backend/resume_job_pairs.csv`. Add one row per resume/job pair with a stable anonymous `resume_id`, a `job_id`, local resume text, job title/description, semicolon-separated job skills, and an integer relevance grade (`0` irrelevant, higher means more relevant). Do not add identifiable resumes to a shared repository. Run:
+
+```powershell
+python -m backend.evaluate_resume_job_pairs
+```
+
+The evaluator compares keyword overlap, TF-IDF cosine, Sentence-BERT cosine, and Pathway's hybrid score and writes aggregate precision@3, recall@3, and NDCG@3 by method. It keeps text in memory and writes no resume text or pair identifiers to metrics. Sentence-BERT must be cached and ready; the evaluator is offline and has no fallback.
+
+### Local-only and known evaluation limits
+
+Resume parsing, Sentence-BERT embeddings, LanguageTool, and Ollama review run on the project machine. Resume review/assistant calls are restricted to loopback Ollama; the Kaggle evaluator disables Hugging Face downloads. The Kaggle set is a category-labeled collection and may have duplicate/templated records, noisy labels, or personally identifying content. Aggregate classification is not evidence of candidate qualification, ATS performance, or job fit. The review sample strips likely header and direct contact fields, but inspect the generated anonymized suggestions before sharing them. Keep all raw data and detailed evaluation artifacts private.

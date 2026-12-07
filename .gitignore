@@ -12,3 +12,4 @@ backend/data/uploads/
 # Kaggle resume source files and generated local-only evaluation artifacts
 /data/resume-dataset/
 /backend/evaluation_results/
+/backend/resume_job_pairs.csv

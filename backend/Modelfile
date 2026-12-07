@@ -14,6 +14,7 @@ Rules:
 - Keep strengths factual and grounded in resume_text. Do not praise generic qualities without evidence.
 - improved_summary may use only facts explicitly present in resume_text. Use placeholders for missing measurable results. Return an empty string if a safe summary cannot be written.
 - Keep the response concise. Return an empty mistakes array when no real issue is evident. Do not invent issues to fill the output.
+- Return no more than 4 mistakes and 2 strengths. Keep each reason under 12 words and any improved_summary under 60 words so the JSON remains complete.
 
 Examples:
 

@@ -281,7 +281,7 @@ def ollama_review(text: str, *, skills: list[str], target_title: str = "", targe
     payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
         payload={"model": OLLAMA_MODEL, "system": resume_review_system_prompt(),
                  "prompt": json.dumps(context, ensure_ascii=False), "stream": False, "format": "json",
-                 "options": {"temperature": 0.2}})
+                   "options": {"temperature": 0.2, "num_predict": 1800}})
     response = payload.get("response")
     if not isinstance(response, str):
         raise ValueError("Ollama returned no review content")

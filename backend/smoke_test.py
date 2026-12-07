@@ -45,7 +45,8 @@ def request(path, method="GET", payload=None, token=None, body=None, content_typ
         headers["Content-Type"] = content_type
     req = urllib.request.Request(base + path, data=body, headers=headers, method=method)
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=30) as response:
+        # Local Ollama can need up to the configured 120-second model timeout.
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=150) as response:
             raw = response.read()
             code = response.status
     except urllib.error.HTTPError as exc:

@@ -1,0 +1,1 @@
+"""Pathway API application."""

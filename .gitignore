@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+.vs/
+__pycache__/
+*.py[cod]
+.env
+archive.zip
+backend/data/*.db
+backend/data/*.db-*
+backend/data/uploads/
+# Kaggle resume source files and generated local-only evaluation artifacts
+/data/resume-dataset/
+/backend/evaluation_results/

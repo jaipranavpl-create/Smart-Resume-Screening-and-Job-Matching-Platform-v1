@@ -1,0 +1,4 @@
+-r requirements.txt
+spacy>=3.8,<4
+sentence-transformers>=3.4,<6
+scikit-learn>=1.4,<2

@@ -87,6 +87,29 @@ SKILLS = [
     "Quantitative Aptitude", "Arithmetic", "Local Language", "Malayalam", "Tamil", "Hindi", "Kannada",
     "Telugu", "Logical Reasoning", "General Awareness", "Current Affairs", "Statistics", "HubSpot", "Salesforce",
 ]
+SKILLS.extend([
+    # Programming languages
+    "Go", "Rust", "Ruby", "PHP", "Swift", "Kotlin", "Scala", "Dart", "Perl", "MATLAB",
+    "PowerShell", "Bash", "Objective-C", "R Programming",
+    # Frameworks and UI tools
+    "Next.js", "Vue.js", "Angular", "Svelte", "Express.js", "NestJS", "Django", "Flask",
+    "Spring Boot", ".NET", "ASP.NET", "Laravel", "Ruby on Rails", "Redux", "Tailwind CSS",
+    "Bootstrap", "jQuery", "React Native", "Flutter", "Android Development", "iOS Development",
+    # Databases, cloud, infrastructure, and developer tools
+    "MySQL", "SQLite", "MariaDB", "Redis", "Elasticsearch", "Cassandra", "DynamoDB", "BigQuery",
+    "Snowflake", "Amazon Redshift", "Apache Kafka", "RabbitMQ", "Terraform", "Ansible", "Jenkins",
+    "GitHub Actions", "GitLab CI", "Linux", "Nginx", "Apache Airflow", "Databricks", "Jupyter",
+    # Data, AI, analytics, and testing
+    "Natural Language Processing", "Generative AI", "Large Language Models", "Computer Vision",
+    "Scikit-learn", "Hugging Face", "LangChain", "Vector Databases", "ETL", "Data Engineering",
+    "Tableau", "Looker", "Power BI", "Selenium", "Playwright", "Cypress", "Jest", "Unit Testing",
+    "CI/CD", "MLOps", "A/B Testing", "Google Analytics",
+    # Additional business and people skills
+    "Teamwork", "Collaboration", "Time Management", "Adaptability", "Critical Thinking",
+    "Attention to Detail", "Negotiation", "Conflict Resolution", "Mentoring", "Decision Making",
+    "Presentation Skills", "Written Communication", "Verbal Communication", "Customer Success",
+    "Organization", "Creativity", "Empathy", "Planning", "Problem Solving", "Work Ethic",
+])
 SKILL_ALIASES = {
     "bookkeeping": "Bookkeeping", "accounts payable": "Accounts Payable", "accounts receivable": "Accounts Receivable",
     "tally erp": "Tally", "tally prime": "Tally Prime", "goods and services tax": "GST",
@@ -104,9 +127,39 @@ SKILL_ALIASES = {
     "basic maths": "Quantitative Aptitude", "mathematics": "Quantitative Aptitude", "quantitative": "Quantitative Aptitude",
     "arithmetic": "Arithmetic", "aptitude": "Logical Reasoning", "reasoning": "Logical Reasoning",
     "general knowledge": "General Awareness", "current affairs": "Current Affairs", "js": "JavaScript",
-    "reactjs": "React", "mysql": "SQL", "postgresql": "SQL", "github": "Git", "ml": "Machine Learning",
+    "reactjs": "React", "github": "Git", "ml": "Machine Learning",
     "scikit-learn": "Machine Learning", "nlp": "Machine Learning", "statistical": "Statistics",
 }
+SKILL_ALIASES.update({
+    "node": "Node.js", "nodejs": "Node.js", "node js": "Node.js",
+    "nextjs": "Next.js", "next js": "Next.js", "vuejs": "Vue.js", "vue js": "Vue.js",
+    "express": "Express.js", "expressjs": "Express.js", "express js": "Express.js",
+    "nest.js": "NestJS", "react native": "React Native", "tailwind": "Tailwind CSS",
+    "dotnet": ".NET", "dot net": ".NET", "asp dot net": "ASP.NET",
+    "ruby on rails": "Ruby on Rails", "ror": "Ruby on Rails",
+    "postgres": "PostgreSQL", "postgresql database": "PostgreSQL", "postgre sql": "PostgreSQL",
+    "mysql database": "MySQL", "mariadb database": "MariaDB",
+    "amazon web services": "AWS", "google cloud platform": "GCP", "google cloud": "GCP",
+    "microsoft azure": "Azure", "amazon redshift": "Amazon Redshift", "redshift": "Amazon Redshift",
+    "k8s": "Kubernetes", "kubernetes administration": "Kubernetes",
+    "github actions workflow": "GitHub Actions", "gitlab ci/cd": "GitLab CI",
+    "natural language processing": "Natural Language Processing", "nlp": "Natural Language Processing",
+    "generative ai": "Generative AI", "large language model": "Large Language Models",
+    "llm": "Large Language Models", "llms": "Large Language Models",
+    "computer vision": "Computer Vision", "sklearn": "Scikit-learn", "scikit learn": "Scikit-learn",
+    "huggingface": "Hugging Face", "hugging face": "Hugging Face", "lang chain": "LangChain",
+    "vector database": "Vector Databases", "vector db": "Vector Databases",
+    "continuous integration": "CI/CD", "continuous delivery": "CI/CD", "continuous deployment": "CI/CD",
+    "a/b testing": "A/B Testing", "ab testing": "A/B Testing", "google analytics 4": "Google Analytics",
+    "team player": "Teamwork", "team working": "Teamwork", "collaborative": "Collaboration",
+    "time management": "Time Management", "critical thinking": "Critical Thinking",
+    "attention to detail": "Attention to Detail", "decision-making": "Decision Making",
+    "presentation": "Presentation Skills", "communication skills": "Communication",
+    "verbal communication": "Verbal Communication", "written communication": "Written Communication",
+    "customer success": "Customer Success", "organization skills": "Organization",
+    "organizational skills": "Organization", "problem-solving": "Problem Solving",
+    "r language": "R Programming", "programming in r": "R Programming",
+})
 
 
 def canonical_skill(skill: str) -> str:
@@ -499,26 +552,11 @@ def extract_education_section(text: str) -> str:
     return "\n".join(collected)
 
 
-def resume_advice(text: str, skills: list[str]) -> tuple[int, list[str]]:
-    score = 35
-    checks = [
-        (bool(re.search(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", text)), 8, "Add a clear email address in the contact section."),
-        (bool(re.search(r"\b(experience|employment|work history)\b", text, re.I)), 12, "Add a clearly titled Work Experience section with role names and dates."),
-        (bool(re.search(r"\b(education|university|college|degree)\b", text, re.I)), 8, "Add an Education section with qualifications and completion dates."),
-        (bool(re.search(r"\b(summary|profile|professional summary)\b", text, re.I)), 7, "Add a short professional summary tailored to the role you want."),
-        (bool(re.search(r"\b\d+\s?%|\$\s?\d+|\b(increased|reduced|improved|saved|grew|delivered)\b", text, re.I)), 12, "Use measurable achievements to show the impact of your work."),
-        (len(skills) >= 3, min(12, len(skills) * 2), "Include relevant skills using wording that also appears in the job description."),
-        (len(text) >= 700, 6, "Add enough relevant detail to demonstrate your experience; avoid overly short resumes."),
-    ]
-    advice = []
-    for ok, points, message in checks:
-        if ok:
-            score += points
-        else:
-            advice.append(message)
-    if not re.search(r"\b(phone|mobile|\+?\d[\d ()-]{7,})\b", text, re.I):
-        advice.append("Add a phone number with country code so recruiters can contact you.")
-    return min(score, 100), advice
+def resume_advice(text: str, skills: list[str], quality: dict[str, Any] | None = None) -> tuple[int, list[str]]:
+    quality = quality or resume_score_components(text, skills)
+    advice = [item["suggestion"] for item in quality["checks"] if not item["passed"]]
+    advice.extend(issue["reason"] for issue in quality["grammar_issues"][:5])
+    return quality["score"], list(dict.fromkeys(advice))[:20]
 
 
 def resume_sections(text: str) -> list[dict[str, Any]]:
@@ -530,6 +568,75 @@ def resume_sections(text: str) -> list[dict[str, Any]]:
         ("Skills", r"\b(skills|technologies|competencies)\b"),
     ]
     return [{"name": name, "present": bool(re.search(pattern, text, re.I))} for name, pattern in checks]
+
+
+SCORE_WEIGHTS = {"sections": 20, "grammar_spelling": 25, "ats_formatting": 20,
+                 "skill_match": 20, "quantified_achievements": 15}
+SCORE_FORMULA = "Weighted mean of available components: sections 20%, grammar/spelling 25%, ATS formatting 20%, selected-job skill match 20%, quantified achievements 15%. Not-applicable components are excluded and remaining weights are renormalized."
+
+
+def resume_score_components(text: str, skills: list[str], target_skills: list[str] | None = None,
+                            grammar_issues: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    grammar_issues = llm.grammar_check(text) if grammar_issues is None else grammar_issues
+    sections = resume_sections(text)
+    section_score = round(100 * sum(item["present"] for item in sections) / max(len(sections), 1))
+
+    nonempty_lines = [line.strip() for line in text.splitlines() if line.strip()]
+    long_lines = sum(len(line) > 180 for line in nonempty_lines)
+    table_markers = sum(line.count("|") >= 3 for line in nonempty_lines)
+    ats_score = 100
+    ats_notes = []
+    if len(text.strip()) < 300:
+        ats_score -= 30
+        ats_notes.append("Extracted text is very short.")
+    if nonempty_lines and long_lines / len(nonempty_lines) > 0.25:
+        ats_score -= 25
+        ats_notes.append("Many lines are unusually long and may be hard for parsers to segment.")
+    if table_markers:
+        ats_score -= min(30, table_markers * 10)
+        ats_notes.append("Table-like text was detected; use simple columns and headings.")
+    if not re.search(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", text):
+        ats_score -= 20
+        ats_notes.append("Contact email was not detected in extracted text.")
+    ats_score = max(0, ats_score)
+
+    action_verb = bool(re.search(r"\b(achieved|built|created|delivered|developed|grew|improved|increased|launched|led|managed|reduced|saved|streamlined|trained)\b", text, re.I))
+    measurable = bool(re.search(r"(?:\b\d+(?:\.\d+)?\s?(?:%|percent|users?|customers?|clients?|employees?|people|teams?|hours?|days?|weeks?|months?|years?|projects?|orders?|\$|₹|€|£)|(?:\$|₹|€|£)\s?\d[\d,.]*)", text, re.I))
+    achievement_score = (35 if action_verb else 0) + (65 if measurable else 0)
+
+    normalized_resume = {canonical_skill(skill).casefold() for skill in skills}
+    normalized_target = list(dict.fromkeys(canonical_skill(skill) for skill in (target_skills or []) if skill.strip()))
+    matched = sum(skill.casefold() in normalized_resume for skill in normalized_target)
+    skill_score = round(100 * matched / len(normalized_target)) if normalized_target else None
+
+    grammar_score = max(0, 100 - min(100, len(grammar_issues) * 12))
+    components = [
+        {"key":"sections", "name":"Resume sections", "weight":SCORE_WEIGHTS["sections"], "score":section_score,
+         "available":True, "details":f"{sum(x['present'] for x in sections)} of {len(sections)} standard sections detected."},
+        {"key":"grammar_spelling", "name":"Grammar and spelling", "weight":SCORE_WEIGHTS["grammar_spelling"], "score":grammar_score,
+         "available":True, "details":f"{len(grammar_issues)} issue(s); {('LanguageTool local engine' if llm.language_tool_ready() else 'limited local fallback checks')}.", "issue_count":len(grammar_issues)},
+        {"key":"ats_formatting", "name":"ATS formatting", "weight":SCORE_WEIGHTS["ats_formatting"], "score":ats_score,
+         "available":True, "details":" ".join(ats_notes) if ats_notes else "Readable extracted text, contact details, and simple line structure detected."},
+        {"key":"skill_match", "name":"Selected-job skill match", "weight":SCORE_WEIGHTS["skill_match"], "score":skill_score,
+         "available":skill_score is not None, "details":f"{matched} of {len(normalized_target)} listed job skills found." if normalized_target else "Select a vacancy to score role-specific skills."},
+        {"key":"quantified_achievements", "name":"Quantified achievements", "weight":SCORE_WEIGHTS["quantified_achievements"], "score":achievement_score,
+         "available":True, "details":"Action verbs and measurable results are checked separately."},
+    ]
+    denominator = sum(item["weight"] for item in components if item["available"])
+    score = round(sum(item["score"] * item["weight"] for item in components if item["available"]) / max(denominator, 1))
+    checks = [
+        {"name":item["name"], "passed":bool(item["score"] is not None and item["score"] >= 80),
+         "suggestion":item["details"], "score":item["score"], "weight":item["weight"], "available":item["available"]}
+        for item in components
+    ]
+    if not all(section["present"] for section in sections):
+        missing_sections = [section["name"] for section in sections if not section["present"]]
+        for section in missing_sections:
+            checks.append({"name":f"Section: {section}", "passed":False,
+                           "suggestion":f"Add a clearly labeled {section} section.", "score":None, "weight":0, "available":True})
+    return {"score":score, "score_label":"Pathway resume quality", "score_components":components,
+            "score_formula":SCORE_FORMULA, "checks":checks, "grammar_issues":grammar_issues,
+            "sections":sections}
 
 
 _model = None
@@ -842,6 +949,12 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True
 @app.on_event("startup")
 def initialize_nlp_models() -> None:
     load_nlp_models()
+    llm.load_language_tool()
+
+
+@app.on_event("shutdown")
+def close_local_language_tool() -> None:
+    llm.close_language_tool()
 
 
 @app.get("/api/health")
@@ -850,6 +963,7 @@ def health():
         "spacy_ready": _spacy_ready,
         "sentence_transformer_ready": _sentence_transformer_ready,
         "tfidf_fallback_ready": True,
+        "language_tool_ready": llm.language_tool_ready(),
     }}
 
 
@@ -1090,7 +1204,8 @@ async def upload_resume(file: UploadFile = File(...), user: dict = Depends(requi
     if len(data)>MAX_RESUME_BYTES: raise HTTPException(413,"Resume file must be 5 MB or smaller")
     filename=Path(file.filename or "resume").name
     text=extract_resume(filename,data)
-    skills=extract_skills(text); entities=extract_entities(text); qualification=detect_qualification(text); entities["qualification"]=qualification; score,suggestions=resume_advice(text,skills)
+    skills=extract_skills(text); entities=extract_entities(text); qualification=detect_qualification(text); entities["qualification"]=qualification
+    score_details=resume_score_components(text,skills); score,suggestions=resume_advice(text,skills,score_details)
     resume_id=str(uuid.uuid4()); ext=Path(filename).suffix.lower(); UPLOAD_DIR.mkdir(parents=True,exist_ok=True); stored=UPLOAD_DIR/f"{resume_id}{ext}"
     stored.write_bytes(data)
     try:
@@ -1099,7 +1214,7 @@ async def upload_resume(file: UploadFile = File(...), user: dict = Depends(requi
               (resume_id,user["id"],filename,str(stored),text,json.dumps(skills),json.dumps(entities),score,json.dumps(suggestions),utcnow().isoformat()))
     except Exception:
         stored.unlink(missing_ok=True); raise
-    return {"id":resume_id,"filename":filename,"skills":skills,"entities":entities,"qualification":qualification,"sections":resume_sections(text),"strength_score":score,"suggestions":suggestions,"extracted_text":text,"extracted_characters":len(text),"created_at":utcnow().isoformat()}
+    return {"id":resume_id,"filename":filename,"skills":skills,"entities":entities,"qualification":qualification,"sections":score_details["sections"],"strength_score":score,"score_components":score_details["score_components"],"suggestions":suggestions,"extracted_text":text,"extracted_characters":len(text),"created_at":utcnow().isoformat()}
 
 
 @app.get("/api/resumes/latest")
@@ -1109,7 +1224,8 @@ def latest_resume(user: dict = Depends(require_roles("candidate"))):
     if not row: raise HTTPException(404,"Upload a resume to get started")
     entities=json.loads(row["entities_json"])
     qualification=entities.get("qualification") or detect_qualification(row["extracted_text"])
-    return {"id":row["id"],"filename":row["filename"],"skills":json.loads(row["skills_json"]),"entities":entities,"qualification":qualification,"sections":resume_sections(row["extracted_text"]),"strength_score":row["score"],"suggestions":json.loads(row["suggestions_json"]),"extracted_text":row["extracted_text"],"created_at":row["created_at"]}
+    skills=json.loads(row["skills_json"]); score_details=resume_score_components(row["extracted_text"],skills)
+    return {"id":row["id"],"filename":row["filename"],"skills":skills,"entities":entities,"qualification":qualification,"sections":score_details["sections"],"strength_score":score_details["score"],"score_components":score_details["score_components"],"suggestions":json.loads(row["suggestions_json"]),"extracted_text":row["extracted_text"],"created_at":row["created_at"]}
 
 
 @app.post("/api/resume/review")
@@ -1126,10 +1242,11 @@ def review_resume(payload: ResumeReviewInput, user: dict = Depends(require_roles
     resume_text=resume["extracted_text"]
     skills=json.loads(resume["skills_json"] or "[]")
     target_job=row_job(target_row) if target_row else {}
+    # Keyword suggestions come only from the selected job's explicit skill list.
     target_keywords=target_job.get("skills", [])
-    if target_job and not target_keywords:
-        target_keywords=extract_skills(f"{target_job.get('title','')}\n{target_job.get('description','')}")
     rules=llm.rule_based_review(resume_text,skills,target_keywords)
+    grammar_issues=llm.grammar_check(resume_text)
+    score_details=resume_score_components(resume_text,skills,target_keywords,grammar_issues)
     try:
         feedback=llm.ollama_review(resume_text,skills=skills,
             target_title=target_job.get("title", ""),target_description=target_job.get("description", ""),
@@ -1142,21 +1259,29 @@ def review_resume(payload: ResumeReviewInput, user: dict = Depends(require_roles
         review_source="rules"
         message=f"Ollama is unavailable or timed out ({type(exc).__name__}). Showing rule-based results only."
 
-    mistakes=rules["mistakes"]+feedback["mistakes"]
+    mistakes=[{"original":item["original"],"fix":item["fix"],"reason":item["reason"],"source":item["source"]}
+              for item in grammar_issues]
+    for item in rules["mistakes"]:
+        original=item.get("mistake","")
+        if original and original in resume_text and llm._meaningfully_different(original,item.get("fix","")):
+            mistakes.append({"original":original,"fix":item["fix"],"reason":item["reason"],"source":"Pathway local check"})
+    mistakes.extend(feedback["mistakes"])
     seen_mistakes=set()
     unique_mistakes=[]
     for mistake in mistakes:
-        key=(mistake["mistake"].casefold(),mistake["fix"].casefold())
+        key=(mistake["original"].casefold(),mistake["fix"].casefold())
         if key not in seen_mistakes:
             seen_mistakes.add(key)
             unique_mistakes.append(mistake)
     strengths=list(dict.fromkeys([*feedback["strengths"],*rules["strengths"]]))
-    missing_keywords=list(dict.fromkeys([*feedback["missing_keywords"],*rules["missing_keywords"]]))
-    return {"resume_id":resume["id"],"target_job_id":payload.target_job_id,"score":rules["score"],
-        "score_label":rules["score_label"],"checks":rules["checks"],"mistakes":unique_mistakes[:20],
+    allowed={item.casefold():item for item in target_keywords}
+    missing_keywords=list(dict.fromkeys(allowed[key.casefold()] for key in [*feedback["missing_keywords"],*rules["missing_keywords"]] if key.casefold() in allowed))
+    keyword_message="Select a vacancy to see keywords from that job's listed skills." if not target_job else "Only listed skills from the selected vacancy are shown."
+    return {"resume_id":resume["id"],"target_job_id":payload.target_job_id,"score":score_details["score"],
+        "score_label":score_details["score_label"],"score_components":score_details["score_components"],"score_formula":score_details["score_formula"],"checks":score_details["checks"],"mistakes":unique_mistakes[:20],
         "strengths":strengths[:15],"missing_keywords":missing_keywords[:20],
         "improved_summary":feedback["improved_summary"],"review_source":review_source,
-        "fallback":review_source!="ollama","message":message}
+        "fallback":review_source!="ollama","message":message,"keyword_message":keyword_message}
 
 
 @app.patch("/api/resumes/latest/parsed")
@@ -1172,11 +1297,13 @@ def update_parsed_resume(payload: ParsedResumeUpdate, user: dict = Depends(requi
     qualification={"label":qualification_text or "Not detected","detected_text":qualification_text,"needs_confirmation":False,"user_confirmed":True}
     entities["qualification"]=qualification
     with connect() as db:
-        row=db.execute("SELECT id FROM resumes WHERE user_id=? ORDER BY created_at DESC LIMIT 1",(user["id"],)).fetchone()
+        row=db.execute("SELECT id,extracted_text FROM resumes WHERE user_id=? ORDER BY created_at DESC LIMIT 1",(user["id"],)).fetchone()
         if not row: raise HTTPException(404,"Upload a resume before editing parsed details")
-        db.execute("UPDATE resumes SET skills_json=?,entities_json=? WHERE id=? AND user_id=?",
-            (json.dumps(skills),json.dumps(entities),row["id"],user["id"]))
-    return {"skills":skills,"entities":entities,"qualification":qualification}
+        score_details=resume_score_components(row["extracted_text"],skills)
+        _,suggestions=resume_advice(row["extracted_text"],skills,score_details)
+        db.execute("UPDATE resumes SET skills_json=?,entities_json=?,score=?,suggestions_json=? WHERE id=? AND user_id=?",
+            (json.dumps(skills),json.dumps(entities),score_details["score"],json.dumps(suggestions),row["id"],user["id"]))
+    return {"skills":skills,"entities":entities,"qualification":qualification,"strength_score":score_details["score"],"score_components":score_details["score_components"],"suggestions":suggestions}
 
 
 @app.delete("/api/resumes/latest",status_code=204)

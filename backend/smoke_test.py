@@ -18,7 +18,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from backend.app.main import (LoginInput, compute_match, connect, extract_education_section,
-                              jwt_secret_is_strong, login, login_rate_key)
+                              extract_skills, jwt_secret_is_strong, login, login_rate_key,
+                              resume_score_components)
+from backend.app import llm
 
 BASE = os.getenv("PATHWAY_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
 RUN = uuid.uuid4().hex[:10]
@@ -81,6 +83,32 @@ def main():
     assert jwt_secret_is_strong("aB3!xY9#uP4$kR7%" * 2)
     assert not jwt_secret_is_strong("short")
     assert extract_education_section("Experience\nBachelor of Commerce\nEducation\nBachelor of Commerce, 2023\nSkills\nExcel") == "Bachelor of Commerce, 2023"
+    variants=extract_skills("Node NodeJS Node.js ReactJS Postgre SQL Python")
+    assert "Node.js" in variants and "React" in variants and "Python" in variants
+    filtered_review=llm._normalize_llm_review({
+        "mistakes":[{"original":"Recieved","fix":"Received","reason":"Spelling"},
+                    {"original":"words not present","fix":"new words","reason":"Hallucinated"},
+                    {"original":"project work","fix":"project work","reason":"No-op"},
+                    {"original":"service reporting improved","fix":"service reporting improved!","reason":"Cosmetic"}],
+        "missing_keywords":["Legal","Node.js"],
+    },resume_text="Recieved customer calls and improved service.",target_keywords=["Node.js"])
+    assert len(filtered_review["mistakes"])==1 and filtered_review["mistakes"][0]["original"]=="Recieved"
+    assert filtered_review["missing_keywords"]==["Node.js"]
+    score_details=resume_score_components("Summary\nData analyst.\nExperience\nBuilt Python reports.\nEducation\nB.Com\nSkills\nPython\nuser@example.test\nImproved reporting by 30%",["Python"],["Python","SQL"])
+    assert 0<=score_details["score"]<=100 and len(score_details["score_components"])==5
+    assert score_details["score_components"][3]["score"]==50
+    assert llm.resume_review_system_prompt().count("Example ")==6
+    original_ollama_url=llm.OLLAMA_URL
+    llm.OLLAMA_URL="https://example.invalid"
+    try:
+        assert not llm.health()["reachable"]
+        try:
+            llm.ollama_review("synthetic private text",skills=[])
+            raise AssertionError("Remote Ollama URL was not blocked")
+        except RuntimeError as exc:
+            assert "local Ollama" in str(exc)
+    finally:
+        llm.OLLAMA_URL=original_ollama_url
     unavailable = compute_match("", [], {"title":"","description":"","skills":[]})
     assert unavailable["method"] == "text_similarity_unavailable" and "not enough readable text" in unavailable["explanation"]
     health = request("/health")
@@ -112,7 +140,7 @@ def main():
     doc.add_heading("Alex Candidate", 0)
     doc.add_paragraph("alex.candidate@example.test | +1 212 555 0188 | New York")
     doc.add_heading("Professional Summary", level=1)
-    doc.add_paragraph("Data analyst with Python, SQL, and communication experience. Improved monthly reporting time by 30%.")
+    doc.add_paragraph("Data analyst with Python, SQL, and communication experience. Recieved the the monthly report and improved reporting time by 30%.")
     doc.add_heading("Work Experience", level=1)
     doc.add_paragraph("Data Analyst, Example Company, 2020-2025. Built Python and SQL reports, improving the team workflow by 30%.")
     doc.add_heading("Education", level=1)
@@ -139,11 +167,21 @@ def main():
     assert parsed["qualification"]["user_confirmed"] is True
     latest = request("/resumes/latest", token=ct)
     assert latest["skills"] == ["Python","SQL","Data Analysis","Excel"]
+    assert 0 <= latest["strength_score"] <= 100 and len(latest["score_components"]) == 5
+    assert latest["score_components"][3]["score"] is None
     assert latest["entities"]["organizations"] == ["Example Company"]
     llm_health = request("/llm/health")
     review = request("/resume/review", "POST", {"target_job_id":created_job}, token=ct)
     assert 0 <= review["score"] <= 100 and review["review_source"] in {"ollama","rules"}, review
     assert isinstance(review["checks"],list) and isinstance(review["mistakes"],list), review
+    if health["nlp"].get("language_tool_ready"):
+        assert review["mistakes"] and review["mistakes"][0]["source"] == "LanguageTool", review["mistakes"]
+    assert len(review["score_components"]) == 5 and review["score_components"][3]["score"] is not None
+    active_components=[c for c in review["score_components"] if c["available"]]
+    expected_score=round(sum(c["score"]*c["weight"] for c in active_components)/sum(c["weight"] for c in active_components))
+    assert review["score"] == expected_score
+    no_target_review=request("/resume/review","POST",{"target_job_id":None},token=ct)
+    assert no_target_review["missing_keywords"] == [] and "Select a vacancy" in no_target_review["keyword_message"]
     if llm_health["reachable"] and llm_health["model_installed"]:
         assert review["review_source"] == "ollama", review
     match = request(f"/jobs/{created_job}/match", token=ct)

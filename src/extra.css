@@ -34,6 +34,8 @@
 
 @media(hover:none){.feed-card:hover,.job-card:hover{transform:none}}
 
+.review-score-components{display:grid;gap:6px;margin:12px 0}.review-score-component{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;background:#f7f8f5;font-size:9px;color:#657060}.review-score-component b{font-size:9px;color:#354333}.review-score-component small{min-width:30px;text-align:right;color:#899087;font-size:8px}.local-review-results .local-review-columns li small{display:block;margin-top:3px;color:#899087;font-size:9px}.local-review-results .local-review-columns li b{display:block;margin-bottom:3px;color:#465343}
+
 .qualification-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;margin:0 0 22px}.qualification-panel h2{font:700 17px Manrope,sans-serif;margin:5px 0}.qualification-panel p{font-size:11px;color:#747d72;margin:0}.qualification-caution{max-width:240px;color:#697267;font-size:10px;text-align:right}.qualification-value{font-size:18px!important}
 @media(max-width:700px){.qualification-panel{align-items:flex-start;flex-direction:column}.qualification-caution{text-align:left;max-width:none}}
 

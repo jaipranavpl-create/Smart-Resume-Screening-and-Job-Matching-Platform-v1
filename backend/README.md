@@ -29,6 +29,12 @@ External provider availability depends on network access from the backend host. 
 
 The core API works with deterministic skill-overlap and TF-IDF fallback matching and gives resume structure suggestions. For spaCy entities and Sentence-BERT semantic scoring, install `backend/requirements-nlp.txt`; set `SENTENCE_TRANSFORMER_MODEL` and install a spaCy model such as `en_core_web_sm`. Enabled models load once at API startup and readiness is reported by `/api/health`; ensure the Sentence-BERT model is cached or reachable before starting the service. Responses identify which match method was used. `python -m backend.benchmark` runs a synthetic 30-resume / 10-job repeatable evaluation; it is a code check, not evidence of hiring accuracy. Replace or supplement generated records with a reviewed, consented 30–50 resume/job dataset before reporting project evaluation results.
 
+## Resume quality score
+
+Pathway shows one 0–100 score, calculated in code as the weighted mean of the available components: resume sections 20%, grammar/spelling 25%, ATS formatting 20%, selected-job skill match 20%, and quantified achievements 15%. When no vacancy is selected, skill match is not applicable and the remaining weights are renormalized to 100%. The grammar component uses the local LanguageTool engine; if it cannot start, conservative built-in checks run and the component identifies that limited fallback. The ATS component checks extracted text structure, long lines, table-like content, and contact email; it is not a guarantee of any employer's ATS result.
+
+`language-tool-python` starts a local LanguageTool process once during API startup. Pathway never uses the public LanguageTool API. The first run downloads the selected LanguageTool engine to the local cache. Set `LANGUAGETOOL_VERSION` to a Java-compatible version for your installed runtime.
+
 ## Local Ollama resume review
 
 Install and start Ollama, then ensure the configured model is present (`ollama list`). Set these values in `backend/.env` (the project-root `.env` is also supported):
@@ -39,7 +45,17 @@ OLLAMA_MODEL=llama3.2:3b
 LLM_TIMEOUT=120
 ```
 
-Restart the FastAPI backend after changing configuration. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Signed-in candidates can call `POST /api/resume/review` to review their latest uploaded resume; an optional `target_job_id` adds that vacancy's skills and description to the review. The score and rule checks are calculated in Pathway; Ollama supplies writing suggestions, strengths, missing target keywords, and a revised summary. When Ollama is unavailable or times out, the API returns the rule-based score and checks with a clear fallback message. The review text is sent to the configured Ollama service, which is local by default; review its configuration before using a remote Ollama URL. The first review may take up to the configured timeout while the model loads.
+Restart the FastAPI backend after changing configuration. Supported model choices include `llama3.2:3b`, `qwen2.5:3b`, `qwen2.5:7b`, and the custom `pathway-reviewer` model below. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Ollama URLs are restricted to loopback hosts; Pathway refuses to send resume data to a remote Ollama endpoint. The score is calculated in Pathway. Ollama supplies evidence-based writing suggestions, strengths, selected-job skill keywords, and an optional revised summary. Every suggested original phrase must occur in the resume and the fix must differ meaningfully. If Ollama is unavailable, the local rule-based review remains available.
+
+The review prompt is maintained in `backend/app/prompts/resume_review.txt`. To build the custom model from the matching Modelfile:
+
+```powershell
+ollama create pathway-reviewer -f backend\Modelfile
+```
+
+Then set `OLLAMA_MODEL=pathway-reviewer` in `backend/.env` and restart FastAPI. `backend/compare_review_models.py path\to\resume.pdf --model-a llama3.2:3b --model-b pathway-reviewer` compares two locally installed models on the same local resume. It refuses non-local Ollama URLs. Use PDF, DOCX, or TXT; output includes quoted feedback, so keep the terminal output private.
+
+“Keywords to consider” only uses the selected vacancy's explicit skills. Without a selected vacancy, it asks the candidate to choose one and returns no keywords. Previously the page selected the first job automatically; a “Legal” chip could therefore come from that vacancy's structured skills, rather than from the resume. The page now requires an explicit selection and filters model output against that job's exact skills.
 
 ## Data and files
 

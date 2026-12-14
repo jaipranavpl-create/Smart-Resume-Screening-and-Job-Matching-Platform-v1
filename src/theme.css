@@ -1,0 +1,77 @@
+/* Pathway design tokens: the "metro map" theme.
+   Every colour in the other stylesheets points at one of these roles, so the whole look
+   (and dark mode) is controlled here. Navy + signage yellow is the wayfinding palette; private
+   and government jobs each run on their own line colour. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --surface: #ffffff;      /* cards, inputs */
+  --surface-2: #f3f5f9;    /* page background, subtle fills */
+  --surface-3: #e5eaf1;    /* pressed / tinted fills */
+  --line: #dbe1ea;         /* hairlines and borders */
+  --line-strong: #a7b1c0;  /* emphasised borders, inactive tracks */
+
+  /* Text */
+  --ink: #13203b;          /* headings and body text */
+  --muted: #536077;        /* secondary text */
+  --faint: #828da0;        /* captions, placeholders */
+  --on-brand: #ffffff;     /* text on navy */
+
+  /* Brand */
+  --brand: #13203b;        /* navigation bar, primary buttons */
+  --accent-bg: #ffc72c;    /* signage yellow: active nav, highlights */
+  --accent-text: #ffc72c;  /* yellow text on navy */
+  --on-accent: #13203b;
+
+  /* Status */
+  --go: #12824a;
+  --warning: #b2560b;
+  --danger: #c42b2b;
+  --info: #1f6feb;
+  --violet: #7b3fb0;
+
+  /* Metro lines */
+  --line-private: #1f6feb;
+  --line-gov: #c2187a;
+
+  /* Type */
+  --font-display: 'Overpass Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Overpass Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #141c2e;
+  --surface-2: #0c1220;
+  --surface-3: #1c2640;
+  --line: #27324a;
+  --line-strong: #3d4a68;
+
+  --ink: #e8edf6;
+  --muted: #a5b0c4;
+  --faint: #78849b;
+  --on-brand: #ffffff;
+
+  --brand: #1d2946;
+  --accent-bg: #6e4f05;
+  --accent-text: #ffc72c;
+  --on-accent: #fff4d1;
+
+  --go: #3cc47c;
+  --warning: #f0a04b;
+  --danger: #f06b6b;
+  --info: #6ea8ff;
+  --violet: #c39cf0;
+
+  --line-private: #4f8ff7;
+  --line-gov: #e7559f;
+}
+
+body {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+}

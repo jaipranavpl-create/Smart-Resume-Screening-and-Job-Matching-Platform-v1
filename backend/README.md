@@ -66,11 +66,11 @@ Install and start Ollama, then ensure the configured model is present (`ollama l
 
 ```dotenv
 OLLAMA_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.2:3b
+OLLAMA_MODEL=qwen2.5:1.5b
 LLM_TIMEOUT=120
 ```
 
-Restart the FastAPI backend after changing configuration. Supported model choices include `llama3.2:3b`, `qwen2.5:3b`, `qwen2.5:7b`, and the custom `pathway-reviewer` model below. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Ollama URLs are restricted to loopback hosts; Pathway refuses to send resume data to a remote Ollama endpoint. The score is calculated in Pathway. Ollama supplies evidence-based writing suggestions, strengths, selected-job skill keywords, and an optional revised summary. Every suggested original phrase must occur in the resume and the fix must differ meaningfully. If Ollama is unavailable, the local rule-based review remains available.
+Restart the FastAPI backend after changing configuration. The default `qwen2.5:1.5b` suits 8 GB laptops (a 3B model timed out on one). Larger choices include `llama3.2:3b`, `qwen2.5:3b`, `qwen2.5:7b`, and the custom `pathway-reviewer` model below. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Ollama URLs are restricted to loopback hosts; Pathway refuses to send resume data to a remote Ollama endpoint. The score is calculated in Pathway. Ollama supplies evidence-based writing suggestions, strengths, selected-job skill keywords, and an optional revised summary. Every suggested original phrase must occur in the resume and the fix must differ meaningfully. If Ollama is unavailable, the local rule-based review remains available.
 
 The review prompt is maintained in `backend/app/prompts/resume_review.txt`. To build the custom model from the matching Modelfile:
 

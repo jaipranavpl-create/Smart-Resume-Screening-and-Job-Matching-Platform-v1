@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b").strip()
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b").strip()
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 AI_PROVIDER = os.getenv("AI_PROVIDER", "nvidia" if NVIDIA_API_KEY else "ollama").strip().lower()
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b").strip()
@@ -52,6 +52,54 @@ def language_tool_ready() -> bool:
     return _language_tool_ready
 
 
+# Offline spelling fallback: misspellings that show up often in resumes. Used only when
+# LanguageTool is unavailable. Whole-word, case-insensitive matches.
+COMMON_MISSPELLINGS = {
+    "teh": "the", "recieve": "receive", "recieved": "received", "seperate": "separate",
+    "occured": "occurred", "managment": "management", "manger": "manager",
+    "experiance": "experience", "experince": "experience", "expereince": "experience",
+    "acheive": "achieve", "acheived": "achieved", "acheivement": "achievement",
+    "acheivements": "achievements", "responsable": "responsible", "responsiblity": "responsibility",
+    "responsibilites": "responsibilities", "succesful": "successful", "successfull": "successful",
+    "sucessful": "successful", "developement": "development", "enviroment": "environment",
+    "knowlege": "knowledge", "proficent": "proficient", "profficient": "proficient",
+    "comunication": "communication", "communcation": "communication", "colaborated": "collaborated",
+    "collaberated": "collaborated", "maintainance": "maintenance", "maintenence": "maintenance",
+    "implemention": "implementation", "analisys": "analysis", "analysys": "analysis",
+    "databse": "database", "langauge": "language", "begining": "beginning", "commited": "committed",
+    "excellant": "excellent", "independantly": "independently", "accomodate": "accommodate",
+    "definately": "definitely", "goverment": "government", "untill": "until", "wich": "which",
+    "proffesional": "professional", "profesional": "professional", "oppurtunity": "opportunity",
+    "technicaly": "technically", "efficent": "efficient",
+}
+
+# Vague bullet openers and filler words. Reported as suggestions; they do not lower the score.
+WEAK_PHRASES = (
+    (r"\bworked on\b", "Built", "Weak opener: start with what you built or delivered."),
+    (r"\bresponsible for\b", "Owned", "Weak opener: describe the result, not the duty."),
+    (r"\bhelped(?: with)?\b", "Contributed to", "Vague: say what you contributed and the outcome."),
+    (r"\b(?:was )?involved in\b", "Delivered", "Vague: say what you did and the outcome."),
+    (r"\bassisted(?: with| in)?\b", "Supported", "Vague: say what you supported and the result."),
+    (r"\bduties included\b", "Delivered", "Duty list: lead with achievements instead."),
+    (r"\b(?:stuff|things)\b", "the specific system or task", "Vague word: name the system, tool or task."),
+)
+
+
+def weak_phrasing(text: str) -> list[dict[str, str]]:
+    """Find vague resume phrasing, with a stronger replacement for each."""
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for pattern, fix, reason in WEAK_PHRASES:
+        for match in re.finditer(pattern, text, re.I):
+            original = match.group(0)
+            if original.casefold() in seen:
+                continue
+            seen.add(original.casefold())
+            better = fix if not original[:1].isupper() or fix.startswith("the ") else fix[:1].upper() + fix[1:]
+            found.append({"mistake": original, "fix": better, "reason": reason})
+    return found[:8]
+
+
 def grammar_check(text: str) -> list[dict[str, str]]:
     """Return local spelling/grammar matches, or conservative offline checks."""
     issues: list[dict[str, str]] = []
@@ -73,8 +121,7 @@ def grammar_check(text: str) -> list[dict[str, str]]:
         for match in re.finditer(r"\b([A-Za-z]{2,})\s+\1\b", text, re.I):
             issues.append({"original": match.group(0), "fix": match.group(1),
                            "reason": "Repeated word", "source": "Pathway local fallback"})
-        for wrong, right in (("teh", "the"), ("recieve", "receive"), ("seperate", "separate"),
-                             ("occured", "occurred"), ("managment", "management"), ("manger", "manager")):
+        for wrong, right in COMMON_MISSPELLINGS.items():
             for match in re.finditer(rf"\b{wrong}\b", text, re.I):
                 issues.append({"original": match.group(0), "fix": right,
                                "reason": "Common spelling error", "source": "Pathway local fallback"})
@@ -286,6 +333,7 @@ def rule_based_review(text: str, skills: list[str], target_keywords: list[str] |
     if first_person:
         original = first_person.group(1)
         mistakes.append({"mistake": original, "fix": "I" + original[1:], "reason": "Capitalization"})
+    mistakes.extend(weak_phrasing(text))
     references = re.search(r"references available upon request|references upon request", text, re.I)
     if references:
         mistakes.append({"mistake": references.group(0), "fix": "Remove this phrase and use the space for relevant achievements or skills.", "reason": "Low-value content"})

@@ -18,39 +18,39 @@
 /* Shortlist toggle: same shape as the Details button, with a clear selected state. */
 .recruiter-detail-button.shortlist-button { cursor: pointer; }
 .recruiter-detail-button.shortlist-button.is-shortlisted {
-  background: #203329;
-  border-color: #203329;
-  color: #e4f5b5;
+  background: var(--brand);
+  border-color: var(--ink);
+  color: var(--accent-text);
 }
 
 /* Government eligibility: one collapsible list instead of three repeated paragraphs. */
 .jm-elig-details {
   margin: 10px 0 4px;
-  border: 1px solid #e3e9de;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fafcf8;
+  background: var(--surface-2);
   font-size: 13px;
 }
 .jm-elig-details > summary {
   cursor: pointer;
   padding: 8px 12px;
   font-weight: 600;
-  color: #3c5232;
+  color: var(--ink);
   list-style-position: inside;
 }
-.jm-elig-details[open] > summary { border-bottom: 1px solid #e3e9de; }
+.jm-elig-details[open] > summary { border-bottom: 1px solid var(--line); }
 .jm-elig-details ul { margin: 0; padding: 8px 12px; list-style: none; display: grid; gap: 6px; }
-.jm-elig-details p { margin: 0; padding: 0 12px 10px; color: #6b786a; }
-.jm-check { display: grid; grid-template-columns: 92px 1fr; gap: 8px; line-height: 1.45; color: #4a5848; }
+.jm-elig-details p { margin: 0; padding: 0 12px 10px; color: var(--muted); }
+.jm-check { display: grid; grid-template-columns: 92px 1fr; gap: 8px; line-height: 1.45; color: var(--ink); }
 .jm-check b { font-weight: 600; }
-.jm-check.pass b { color: #3d7a2a; }
-.jm-check.fail b { color: #b0412e; }
+.jm-check.pass b { color: var(--go); }
+.jm-check.fail b { color: var(--danger); }
 .jm-check.check_notice b,
-.jm-check.check_profile b { color: #94650f; }
+.jm-check.check_profile b { color: var(--warning); }
 
 /* Visible keyboard focus everywhere. */
 :where(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #5b8c3a;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -75,16 +75,16 @@
   justify-content: space-between;
   gap: 8px;
   padding: 9px 0;
-  border-top: 1px solid #edf1ea;
-  color: #2f4627;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
   text-decoration: none;
 }
 .gov-source-list a:first-of-type { margin-top: 8px; }
-.gov-source-list a:hover { color: #5b8c3a; }
-.gov-source-list a svg { flex: none; color: #7d8f73; }
+.gov-source-list a:hover { color: var(--muted); }
+.gov-source-list a svg { flex: none; color: var(--muted); }
 
 /* Admin tables: row actions side by side. */
 .admin-table td:last-child { white-space: nowrap; }

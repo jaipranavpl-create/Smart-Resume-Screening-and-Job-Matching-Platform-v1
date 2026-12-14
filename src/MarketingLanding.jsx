@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileCheck2, FileText, Sparkles, Target, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileCheck2, FileText, GraduationCap, Home, LogIn, Sparkles, Target, Users, Workflow } from 'lucide-react';
 import { api } from './api.js';
 import AmbientVideo from './AmbientVideo.jsx';
 
@@ -31,6 +31,7 @@ export default function MarketingLanding({ onLogin, onSignup, onRecruiterSignup 
   const percentRef = useRef(null);
   const scanRef = useRef(null);
   const [activeStep, setActiveStep] = useState(0);
+  const [homeSection, setHomeSection] = useState('top');
   const [vacancies, setVacancies] = useState([]);
   const [governmentSources, setGovernmentSources] = useState([]);
 
@@ -125,6 +126,68 @@ export default function MarketingLanding({ onLogin, onSignup, onRecruiterSignup 
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const sections = [
+      ['top', document.querySelector('.hm-hero')],
+      ['process', document.getElementById('process')],
+      ['qualifications', document.getElementById('qualifications')],
+      ['recruiters', document.getElementById('recruiters')],
+    ].filter(([, node]) => node);
+    sections.forEach(([key, node]) => { node.dataset.dockSection = key; });
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setHomeSection(visible.target.dataset.dockSection);
+    }, { rootMargin: '-28% 0px -58% 0px', threshold: [0, .08, .18, .3] });
+    sections.forEach(([, node]) => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (reduced || !finePointer) return undefined;
+    const board = document.querySelector('.hm-board-wrap');
+    const tilt = event => {
+      if (!board) return;
+      const rect = board.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - .5;
+      const y = (event.clientY - rect.top) / rect.height - .5;
+      board.style.setProperty('--board-tilt-x', `${(-y * 5).toFixed(2)}deg`);
+      board.style.setProperty('--board-tilt-y', `${(x * 6).toFixed(2)}deg`);
+    };
+    const resetTilt = () => {
+      if (!board) return;
+      board.style.setProperty('--board-tilt-x', '0deg');
+      board.style.setProperty('--board-tilt-y', '0deg');
+    };
+    const magnets = [...document.querySelectorAll('.hm-hero-actions .hm-btn, .hm-dock-join')];
+    const bindMagnet = button => {
+      const move = event => {
+        const rect = button.getBoundingClientRect();
+        button.style.setProperty('--magnet-x', `${((event.clientX - rect.left) / rect.width - .5) * 6}px`);
+        button.style.setProperty('--magnet-y', `${((event.clientY - rect.top) / rect.height - .5) * 5}px`);
+      };
+      const reset = () => {
+        button.style.setProperty('--magnet-x', '0px');
+        button.style.setProperty('--magnet-y', '0px');
+      };
+      button.addEventListener('pointermove', move);
+      button.addEventListener('pointerleave', reset);
+      return () => {
+        button.removeEventListener('pointermove', move);
+        button.removeEventListener('pointerleave', reset);
+      };
+    };
+    board?.addEventListener('pointermove', tilt);
+    board?.addEventListener('pointerleave', resetTilt);
+    const unbindMagnets = magnets.map(bindMagnet);
+    return () => {
+      board?.removeEventListener('pointermove', tilt);
+      board?.removeEventListener('pointerleave', resetTilt);
+      unbindMagnets.forEach(unbind => unbind());
+    };
+  }, []);
+
   const startResume = () => onSignup();
   return <div className="hm-page">
     <div className="hm-aurora" aria-hidden="true"/>
@@ -184,6 +247,17 @@ export default function MarketingLanding({ onLogin, onSignup, onRecruiterSignup 
         <span className="hm-eyebrow">YOUR NEXT STEP STARTS HERE</span><h2>One resume.<br/>A clearer way forward.</h2><p>Create your account to upload a resume, explore current roles, and review your job fit.</p><div className="hm-hero-actions"><button className="hm-btn hm-btn-gold" onClick={startResume}>Create candidate account <ArrowRight size={16}/></button><button className="hm-btn hm-btn-ghost" onClick={onRecruiterSignup}>I’m hiring <Users size={15}/></button></div>
       </section>
       <footer className="hm-footer"><a className="hm-logo" href="#top"><span><i/></span>Pathway</a><span>© {new Date().getFullYear()} Pathway · Smart resume and job matching</span><button onClick={onLogin}>Sign in <ArrowRight size={14}/></button></footer>
+      <nav className="hm-home-dock" aria-label="Pathway home dock">
+        <a className="hm-dock-brand" href="#top" aria-label="Pathway home"><span><Sparkles size={16}/></span></a>
+        <div className="hm-dock-links">
+          <a href="#top" className={homeSection === 'top' ? 'is-active' : ''} aria-current={homeSection === 'top' ? 'page' : undefined} onClick={() => setHomeSection('top')}><Home size={16}/><span>Home</span></a>
+          <a href="#process" className={homeSection === 'process' ? 'is-active' : ''} aria-current={homeSection === 'process' ? 'page' : undefined} onClick={() => setHomeSection('process')}><Workflow size={16}/><span>How it works</span></a>
+          <a href="#qualifications" className={homeSection === 'qualifications' ? 'is-active' : ''} aria-current={homeSection === 'qualifications' ? 'page' : undefined} onClick={() => setHomeSection('qualifications')}><GraduationCap size={16}/><span>Career stages</span></a>
+          <a href="#recruiters" className={homeSection === 'recruiters' ? 'is-active' : ''} aria-current={homeSection === 'recruiters' ? 'page' : undefined} onClick={() => setHomeSection('recruiters')}><Users size={16}/><span>Recruiters</span></a>
+        </div>
+        <button className="hm-dock-login" onClick={onLogin} aria-label="Sign in"><LogIn size={16}/><span>Sign in</span></button>
+        <button className="hm-dock-join" onClick={startResume}>Create account <ArrowRight size={15}/></button>
+      </nav>
     </main>
   </div>;
 }

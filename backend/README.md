@@ -20,11 +20,13 @@ npm install
 npm run dev -- --host 127.0.0.1
 ```
 
-Open `http://localhost:5173`. Use `npm run build` to produce the frontend production build. The Vite development server proxies `/api` requests to FastAPI on port 8000.
+Open `http://localhost:5173`. Use `npm run build` to produce the frontend production build. The Vite development server proxies `/api` requests to FastAPI on port 8000. `npm run dev:api` starts that API with the project virtual environment when available on Windows or Unix.
 
 ## Security/configuration
 
 Copy `backend/.env.example` to `.env`. For production, set `APP_ENV=production`, set `JWT_SECRET` to a randomly generated value of at least 32 bytes (for example, `python -c "import secrets; print(secrets.token_urlsafe(48))"`), and configure a bootstrap administrator email/password. Startup refuses the development fallback or weak secrets. Passwords are PBKDF2-HMAC-SHA256 hashed with per-user salts. Login failures are rate-limited per client IP and per account over a 15-minute window. Admins cannot be self-registered. Use HTTPS, a managed database, private object storage, and backups before public deployment.
+
+For a separate production frontend and API, set `VITE_API_URL` at frontend build time to the API base (for example `https://api.example.com/api`), set `FRONTEND_ORIGINS` to the exact frontend origin, and use `SESSION_COOKIE_SECURE=1` with `SESSION_COOKIE_SAMESITE=none` when the sites are cross-site. Production startup requires `DATABASE_PATH` and `UPLOAD_DIR` to be explicitly configured on persistent storage. The backend currently uses SQLite, so run one API instance with a durable disk; multi-instance deployment needs a real PostgreSQL migration and private object-storage adapter, which this project does not yet include.
 
 Password recovery uses single-use, 30-minute hashed reset tokens and sends links through SMTP. Set `SMTP_HOST`, `SMTP_PORT`, optional credentials, `SMTP_FROM`, and `PUBLIC_APP_URL` in `.env`; reset requests return the same message whether or not an account exists. Without SMTP configured, recovery mail is disabled. A password reset invalidates existing sessions.
 
@@ -53,6 +55,10 @@ The core API works with deterministic skill-overlap and TF-IDF fallback matching
 Pathway shows one 0–100 score, calculated in code as the weighted mean of the available components: resume sections 20%, grammar/spelling 25%, ATS formatting 20%, selected-job skill match 20%, and quantified achievements 15%. When no vacancy is selected, skill match is not applicable and the remaining weights are renormalized to 100%. The grammar component uses the local LanguageTool engine; if it cannot start, conservative built-in checks run and the component identifies that limited fallback. The ATS component checks extracted text structure, long lines, table-like content, and contact email; it is not a guarantee of any employer's ATS result.
 
 `language-tool-python` starts a local LanguageTool process once during API startup. Pathway never uses the public LanguageTool API. The first run downloads the selected LanguageTool engine to the local cache. Set `LANGUAGETOOL_VERSION` to a Java-compatible version for your installed runtime.
+
+## Optional NVIDIA hosted AI
+
+The backend can use NVIDIA NIM through its OpenAI-compatible chat endpoint. Keep `NVIDIA_API_KEY` only in the private backend environment (for local use, `backend/.env`); never add it to React, a Vite `VITE_*` variable, Git, or a backup. Set `AI_PROVIDER=nvidia` and choose an available `NVIDIA_MODEL`; if a key is configured and `AI_PROVIDER` is unset, NVIDIA is selected automatically. Restart the API after changing configuration. The AI review, assistant, and roadmap ask before each remote call because resume text and related job context are sent to NVIDIA. The deterministic score and grammar checks remain in Pathway. Rotate any key pasted into chat or committed to source control before use.
 
 ## Local Ollama resume review
 
@@ -86,7 +92,7 @@ The Career roadmap page requires an explicitly selected vacancy. `POST /api/road
 
 SQLite and uploaded resume files live under `backend/data` by default and are ignored by version control. Move to PostgreSQL and private object storage for multi-user hosting. Scanned image PDFs are rejected with an OCR explanation; only text-based PDF/DOCX/TXT is parsed in this iteration.
 
-Candidates can delete every stored resume from Resume insights. The endpoint removes uploaded files, extracted resume rows, and detaches resumes from past applications. The local MVP does not encrypt SQLite or files at rest; do not store real resumes on a shared computer.
+The Resume insights page asks for consent before upload and explains recruiter access when an application includes a resume. Age and category are only used for government eligibility checks and are not returned in recruiter applicant details. Candidates can delete every stored resume from Resume insights. The endpoint removes uploaded files, extracted resume rows, and detaches resumes from past applications. The local MVP does not encrypt SQLite or files at rest; do not store real resumes on a shared computer.
 
 ## Real-data evaluation
 
@@ -116,4 +122,4 @@ The evaluator compares keyword overlap, TF-IDF cosine, Sentence-BERT cosine, and
 
 ### Local-only and known evaluation limits
 
-Resume parsing, Sentence-BERT embeddings, LanguageTool, and Ollama review run on the project machine. Resume review/assistant calls are restricted to loopback Ollama; the Kaggle evaluator disables Hugging Face downloads. The Kaggle set is a category-labeled collection and may have duplicate/templated records, noisy labels, or personally identifying content. Aggregate classification is not evidence of candidate qualification, ATS performance, or job fit. The review sample strips likely header and direct contact fields, but inspect the generated anonymized suggestions before sharing them. Keep all raw data and detailed evaluation artifacts private.
+Resume parsing, Sentence-BERT embeddings, LanguageTool, and Ollama review run on the project machine. When Ollama is selected, resume review/assistant calls are restricted to loopback Ollama; when NVIDIA is selected, the app requests explicit confirmation before sending resume context to the hosted provider; the Kaggle evaluator disables Hugging Face downloads. The Kaggle set is a category-labeled collection and may have duplicate/templated records, noisy labels, or personally identifying content. Aggregate classification is not evidence of candidate qualification, ATS performance, or job fit. The review sample strips likely header and direct contact fields, but inspect the generated anonymized suggestions before sharing them. Keep all raw data and detailed evaluation artifacts private.

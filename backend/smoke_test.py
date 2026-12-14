@@ -17,7 +17,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.app.main import (LoginInput, compute_match, connect, extract_education_section,
+from backend.app.main import (LoginInput, compute_match, connect, evaluate_government_eligibility,
+                              evaluate_private_seniority, extract_education_section, extract_experience,
                               extract_skills, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
                               resume_score_components)
 from backend.app import llm
@@ -30,6 +31,7 @@ rate_test_email = f"rate-account-{RUN}@example.test"
 admin_email = f"admin-{RUN}@example.test"
 admin_id = str(uuid.uuid4())
 created_job = None
+extra_created_jobs = []
 
 
 def request(path, method="GET", payload=None, token=None, body=None, content_type=None, expected=200, cookie=None, base=BASE):
@@ -102,8 +104,9 @@ def main():
     assert len(filtered_review["mistakes"])==1 and filtered_review["mistakes"][0]["original"]=="Recieved"
     assert filtered_review["missing_keywords"]==["Node.js"]
     score_details=resume_score_components("Summary\nData analyst.\nExperience\nBuilt Python reports.\nEducation\nB.Com\nSkills\nPython\nuser@example.test\nImproved reporting by 30%",["Python"],["Python","SQL"])
-    assert 0<=score_details["score"]<=100 and len(score_details["score_components"])==5
-    assert score_details["score_components"][3]["score"]==50
+    assert 0<=score_details["score"]<=100 and len(score_details["score_breakdown"])==7
+    assert sum(c["max_points"] for c in score_details["score_breakdown"])==100
+    assert sum(c["points"] for c in score_details["score_breakdown"])==score_details["score"]
     assert llm.resume_review_system_prompt().count("Example ")==6
     original_ollama_url=llm.OLLAMA_URL
     llm.OLLAMA_URL="https://example.invalid"
@@ -179,8 +182,8 @@ def main():
     assert parsed["qualification"]["user_confirmed"] is True
     latest = request("/resumes/latest", token=ct)
     assert latest["skills"] == ["Python","SQL","Data Analysis","Excel"]
-    assert 0 <= latest["strength_score"] <= 100 and len(latest["score_components"]) == 5
-    assert latest["score_components"][3]["score"] is None
+    assert 0 <= latest["strength_score"] <= 100 and len(latest["score_breakdown"]) == 7
+    assert sum(c["points"] for c in latest["score_breakdown"]) == latest["score"]
     assert latest["entities"]["organizations"] == ["Example Company"]
     llm_health = request("/llm/health")
     review = request("/resume/review", "POST", {"target_job_id":created_job}, token=ct)
@@ -188,10 +191,8 @@ def main():
     assert isinstance(review["checks"],list) and isinstance(review["mistakes"],list), review
     if health["nlp"].get("language_tool_ready"):
         assert review["mistakes"] and review["mistakes"][0]["source"] == "LanguageTool", review["mistakes"]
-    assert len(review["score_components"]) == 5 and review["score_components"][3]["score"] is not None
-    active_components=[c for c in review["score_components"] if c["available"]]
-    expected_score=round(sum(c["score"]*c["weight"] for c in active_components)/sum(c["weight"] for c in active_components))
-    assert review["score"] == expected_score
+    assert len(review["score_breakdown"]) == 7
+    assert sum(c["points"] for c in review["score_breakdown"]) == review["score"]
     no_target_review=request("/resume/review","POST",{"target_job_id":None},token=ct)
     assert no_target_review["missing_keywords"] == [] and "Select a vacancy" in no_target_review["keyword_message"]
     assistant=request("/assistant","POST",{"message":"Which listed skill gap should I practice first?","target_job_id":created_job,"history":[]},token=ct)
@@ -219,24 +220,53 @@ def main():
     request(f"/admin/jobs/{created_job}","DELETE",token=admin_token)
     admin_job_rows=request("/admin/jobs",token=admin_token)
     assert next(item for item in admin_job_rows if item["id"]==created_job)["admin_removed"]
+    exp_parsed = extract_experience("Work Experience\nSoftware Intern 2023-2024\n1 year of experience in Python.")
+    assert exp_parsed["years"] == 1.0 and exp_parsed["seniority_level"] == "Entry"
+    senior_fit = evaluate_private_seniority(1.0, {"title": "Managing Director", "experience_level": "MD / CEO"})
+    assert senior_fit["suitable"] is False and senior_fit["status"] == "needs_more_experience"
+    gov_ok = evaluate_government_eligibility("Graduate", {"minimum_qualification": "Graduate", "verified": True})
+    assert gov_ok["label"] == "Eligible"
+    gov_unverified = evaluate_government_eligibility("Graduate", {"minimum_qualification": "Graduate", "verified": False})
+    assert gov_unverified["label"] == "Check official notice"
+    gov_below = evaluate_government_eligibility("10th / SSLC", {"minimum_qualification": "Graduate", "verified": True})
+    assert gov_below["label"] == "Not eligible"
     request(f"/admin/jobs/{created_job}","PATCH",{"active":True},token=admin_token)
+    md_job = request("/jobs", "POST", {"title": "Managing Director (Analytics)", "company": "Smoke Exec Co", "experience_level": "MD / CEO", "skills": ["Python", "SQL", "Data Analysis"]}, token=rt, expected=201)
+    extra_created_jobs.append(md_job["id"])
+    request("/profile", "PATCH", {"email": candidate_email, "full_name": "Alex Candidate", "skills": ["Python", "SQL", "Data Analysis", "Excel"], "experience": "1 year", "experience_years": 1.0, "qualification": "Graduate"}, token=ct)
+    matched_lists = request("/resumes/latest/matched-jobs?limit=60", token=ct)
+    assert len(matched_lists["private_jobs"]) >= 40 and len(matched_lists["government_jobs"]) >= 40
+    assert len(matched_lists["score_breakdown"]) == 7
+    assert len(matched_lists["prioritized_suggestions"]) >= 1
+    assert matched_lists["govt_section_notice"] == "A match score is not proof of eligibility. The official notification decides the rules."
+    md_entry = next((j for j in matched_lists["private_jobs"] if j["id"] == md_job["id"]), None)
+    assert md_entry is not None and md_entry["seniority"]["suitable"] is False
+    assert all(j["eligibility"]["label"] != "Eligible" for j in matched_lists["government_jobs"] if not j["verified"])
+    request("/profile", "PATCH", {"email": candidate_email, "full_name": "Alex Candidate", "skills": ["Python", "SQL", "Data Analysis", "Excel"], "experience": "1 year", "experience_years": 1.0, "qualification": "10th / SSLC"}, token=ct)
+    matched_lists_sslc = request("/resumes/latest/matched-jobs?limit=60", token=ct)
+    grad_govt = next((j for j in matched_lists_sslc["government_jobs"] if j["minimum_qualification"] == "Graduate"), None)
+    assert grad_govt is not None and grad_govt["eligibility"]["label"] == "Not eligible"
     assert request("/jobs",token=None)["total"]>=1
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
     request("/auth/me",token=ct,expected=401)
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":True},token=admin_token)
-    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, applications, recruiter ranking, and saved jobs.")
+    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
 
 
 try:
     main()
 finally:
     with connect() as db:
-        if created_job:
+        all_test_jobs = [j for j in [created_job, *extra_created_jobs] if j]
+        if all_test_jobs:
             rows = db.execute("SELECT stored_path FROM resumes WHERE user_id IN (SELECT id FROM users WHERE email IN (?,?))", (candidate_email,recruiter_email)).fetchall()
             paths = [r[0] for r in rows]
-            db.execute("DELETE FROM applications WHERE job_id=? OR candidate_id IN (SELECT id FROM users WHERE email IN (?,?))", (created_job,candidate_email,recruiter_email))
-            db.execute("DELETE FROM saved_jobs WHERE job_id=? OR user_id IN (SELECT id FROM users WHERE email IN (?,?))", (created_job,candidate_email,recruiter_email))
-            db.execute("DELETE FROM jobs WHERE id=?", (created_job,))
+            for jid in all_test_jobs:
+                db.execute("DELETE FROM applications WHERE job_id=?", (jid,))
+                db.execute("DELETE FROM saved_jobs WHERE job_id=?", (jid,))
+                db.execute("DELETE FROM jobs WHERE id=?", (jid,))
+            db.execute("DELETE FROM applications WHERE candidate_id IN (SELECT id FROM users WHERE email IN (?,?))", (candidate_email,recruiter_email))
+            db.execute("DELETE FROM saved_jobs WHERE user_id IN (SELECT id FROM users WHERE email IN (?,?))", (candidate_email,recruiter_email))
         else:
             paths = []
         db.execute("DELETE FROM resumes WHERE user_id IN (SELECT id FROM users WHERE email IN (?,?))", (candidate_email,recruiter_email))

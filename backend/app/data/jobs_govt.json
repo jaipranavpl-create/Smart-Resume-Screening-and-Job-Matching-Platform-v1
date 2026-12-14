@@ -1,0 +1,1307 @@
+[
+  {
+    "id": "govt-ssc-cgl",
+    "role": "SSC CGL (Assistant Section Officer / Inspector / Auditor)",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India (Central Ministries)",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "General Awareness",
+      "Excel"
+    ],
+    "preferred_skills": [
+      "Statistics",
+      "Accounting",
+      "Data Analysis"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree from a recognized university; specific posts (JSO/AAO) require Statistics/Commerce.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC CGL notification for post-wise age limits and relaxations.",
+    "salary_note": "Central 7th CPC Pay Levels 4 to 8 (see official notice)",
+    "how_to_apply": "One-time registration and online application at ssc.gov.in when notification is active.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ssc-chsl",
+    "role": "SSC CHSL (Lower Division Clerk / Junior Secretariat Assistant / DEO)",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India (Central Ministries)",
+    "required_skills": [
+      "Typing",
+      "Data Entry",
+      "Quantitative Aptitude",
+      "Logical Reasoning"
+    ],
+    "preferred_skills": [
+      "MS Office",
+      "MS Word",
+      "General Awareness"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th Standard or equivalent examination from a recognized board.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC CHSL notification for age window and category relaxations.",
+    "salary_note": "Central 7th CPC Pay Levels 2 to 5 (see official notice)",
+    "how_to_apply": "Apply online at ssc.gov.in during notified window; includes Tier I, Tier II & skill/typing test.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ssc-mts",
+    "role": "SSC MTS (Multi-Tasking Non-Technical Staff & Havaldar)",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India",
+    "required_skills": [
+      "Arithmetic",
+      "Logical Reasoning",
+      "General Awareness",
+      "Communication"
+    ],
+    "preferred_skills": [
+      "Physical Fitness",
+      "Organization",
+      "Local Language"
+    ],
+    "minimum_qualification": "10th / SSLC",
+    "qualification_notes": "Matriculation (10th class) pass or equivalent from a recognized board.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC MTS notification for post-wise age limits.",
+    "salary_note": "Central 7th CPC Pay Level 1 (see official notice)",
+    "how_to_apply": "Apply online via ssc.gov.in; check Havaldar physical norms in the official notice.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ssc-je-it-civil-mech",
+    "role": "SSC Junior Engineer (Civil / Electrical / Mechanical)",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India (CPWD / MES / BRO)",
+    "required_skills": [
+      "AutoCAD",
+      "Site Supervision",
+      "Troubleshooting",
+      "Planning"
+    ],
+    "preferred_skills": [
+      "Electrical Wiring",
+      "Maintenance",
+      "Project Management"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "3-year Diploma or Degree in Civil/Electrical/Mechanical Engineering (varies by department).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC JE notification for department-wise age limits.",
+    "salary_note": "Central 7th CPC Pay Level 6 (see official notice)",
+    "how_to_apply": "Apply online at ssc.gov.in when SSC JE cycle opens.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ssc-steno",
+    "role": "SSC Stenographer Grade C & D",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India (Central Ministries & Attached Offices)",
+    "required_skills": [
+      "Typing",
+      "Written Communication",
+      "MS Word",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "Logical Reasoning",
+      "Time Management",
+      "Organization"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th pass plus shorthand & transcription speed verified in skill test.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC Stenographer notice for Grade C and D age limits.",
+    "salary_note": "Central Pay Levels 4 to 6 (see official notice)",
+    "how_to_apply": "Apply via ssc.gov.in during notification period.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ssc-cpo-si",
+    "role": "SSC CPO (Sub-Inspector in Delhi Police & CAPFs)",
+    "organisation": "Staff Selection Commission (SSC)",
+    "sector": "govt",
+    "source_name": "SSC Official Portal",
+    "source_url": "https://ssc.gov.in/home/notice-board",
+    "location": "All India / Delhi",
+    "required_skills": [
+      "Physical Fitness",
+      "Logical Reasoning",
+      "Quantitative Aptitude",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "Leadership",
+      "NCC",
+      "Communication"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree plus physical standards/endurance test per official notice.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC CPO notice for age, physical, and medical rules.",
+    "salary_note": "Central Pay Level 6 (see official notice)",
+    "how_to_apply": "Apply online at ssc.gov.in and verify PET/PST requirements.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ibps-po",
+    "role": "IBPS Probationary Officer (PO / Management Trainee)",
+    "organisation": "Institute of Banking Personnel Selection (IBPS)",
+    "sector": "govt",
+    "source_name": "IBPS Official Portal",
+    "source_url": "https://www.ibps.in/",
+    "location": "Pan India (Public Sector Banks)",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "General Awareness",
+      "Communication"
+    ],
+    "preferred_skills": [
+      "Accounting",
+      "Excel",
+      "Customer Service"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Graduation in any discipline from a recognized university.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official IBPS CRP PO/MT notification for age and relaxation rules.",
+    "salary_note": "Public-sector bank officer scale (see official notice)",
+    "how_to_apply": "Apply online at ibps.in during CRP PO/MT window.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ibps-clerk",
+    "role": "IBPS Clerk (Customer Service Associate)",
+    "organisation": "Institute of Banking Personnel Selection (IBPS)",
+    "sector": "govt",
+    "source_name": "IBPS Official Portal",
+    "source_url": "https://www.ibps.in/",
+    "location": "State-wise (Public Sector Banks)",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "Customer Handling",
+      "Local Language"
+    ],
+    "preferred_skills": [
+      "MS Office",
+      "Accounting",
+      "Typing"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Graduation in any discipline plus computer literacy and state official language proficiency.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official IBPS CRP Clerks notification.",
+    "salary_note": "Bank clerical pay scale (see official notice)",
+    "how_to_apply": "Apply online at ibps.in for one state/UT.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ibps-so-it",
+    "role": "IBPS Specialist Officer — IT Officer (Scale I)",
+    "organisation": "Institute of Banking Personnel Selection (IBPS)",
+    "sector": "govt",
+    "source_name": "IBPS Official Portal",
+    "source_url": "https://www.ibps.in/",
+    "location": "Pan India (Public Sector Banks)",
+    "required_skills": [
+      "SQL",
+      "Networking",
+      "Cybersecurity",
+      "Python"
+    ],
+    "preferred_skills": [
+      "Java",
+      "Linux",
+      "PostgreSQL"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "4-year Engineering/Tech degree in CS/IT/ECE or Postgraduate degree in CS/IT/MCA or DOEACC 'B' level.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official IBPS CRP SPL notification.",
+    "salary_note": "JMGS-I Officer scale (see official notice)",
+    "how_to_apply": "Apply online at ibps.in during Specialist Officer recruitment.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-ibps-rrb-assistant",
+    "role": "IBPS RRB Office Assistant (Multipurpose)",
+    "organisation": "Institute of Banking Personnel Selection (IBPS)",
+    "sector": "govt",
+    "source_name": "IBPS Official Portal",
+    "source_url": "https://www.ibps.in/",
+    "location": "Regional Rural Banks (State-wise)",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "Local Language",
+      "Customer Service"
+    ],
+    "preferred_skills": [
+      "MS Office",
+      "Arithmetic",
+      "Typing"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree and proficiency in local language prescribed by the participating RRB.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official IBPS CRP RRB notification.",
+    "salary_note": "RRB clerical scale (see official notice)",
+    "how_to_apply": "Apply online at ibps.in under CRP RRBs.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-sbi-po",
+    "role": "SBI Probationary Officer (PO)",
+    "organisation": "State Bank of India (SBI)",
+    "sector": "govt",
+    "source_name": "SBI Careers Portal",
+    "source_url": "https://sbi.co.in/web/careers",
+    "location": "Pan India",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "General Awareness",
+      "Communication"
+    ],
+    "preferred_skills": [
+      "Data Analysis",
+      "Leadership",
+      "Accounting"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Graduation in any discipline from a recognized university.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SBI PO advertisement for age limits and attempt rules.",
+    "salary_note": "SBI Junior Management Grade Scale I (see official notice)",
+    "how_to_apply": "Apply online on sbi.co.in/web/careers when advertisement opens.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-sbi-clerk",
+    "role": "SBI Junior Associate (Customer Support & Sales)",
+    "organisation": "State Bank of India (SBI)",
+    "sector": "govt",
+    "source_name": "SBI Careers Portal",
+    "source_url": "https://sbi.co.in/web/careers",
+    "location": "Circle / State-wise across India",
+    "required_skills": [
+      "Customer Service",
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "Local Language"
+    ],
+    "preferred_skills": [
+      "MS Office",
+      "General Awareness",
+      "Sales"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Graduation in any discipline plus ability to read, write, and speak the specified local language.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SBI Junior Associate advertisement.",
+    "salary_note": "Clerical pay scale (see official notice)",
+    "how_to_apply": "Apply online at sbi.co.in/web/careers.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rbi-assistant",
+    "role": "RBI Assistant",
+    "organisation": "Reserve Bank of India (RBI)",
+    "sector": "govt",
+    "source_name": "RBI Opportunities Portal",
+    "source_url": "https://opportunities.rbi.org.in/",
+    "location": "RBI Regional Offices across India",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "General Awareness",
+      "MS Word"
+    ],
+    "preferred_skills": [
+      "Local Language",
+      "Excel",
+      "Accounting"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree with minimum percentage criteria and local language proficiency (see notice).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RBI Assistant notification.",
+    "salary_note": "RBI Class III Assistant scale (see official notice)",
+    "how_to_apply": "Apply online via opportunities.rbi.org.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rrb-ntpc-grad",
+    "role": "RRB NTPC (Graduate Posts — Station Master / Goods Train Manager / Clerk)",
+    "organisation": "Indian Railways Recruitment Boards (RRB)",
+    "sector": "govt",
+    "source_name": "Indian Railways RRB Portal",
+    "source_url": "https://indianrailways.gov.in/railwayboard/",
+    "location": "Railway Zones across India",
+    "required_skills": [
+      "Quantitative Aptitude",
+      "Logical Reasoning",
+      "General Awareness",
+      "Current Affairs"
+    ],
+    "preferred_skills": [
+      "Typing",
+      "Time Management",
+      "Communication"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "University degree from a recognized institution (check post-wise medical/typing rules).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RRB CEN notification.",
+    "salary_note": "7th CPC Levels 4 to 6 (see official notice)",
+    "how_to_apply": "Apply via regional RRB official portal linked from indianrailways.gov.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rrb-ntpc-ug",
+    "role": "RRB NTPC (Undergraduate Posts — Commercial Cum Ticket Clerk / Accounts Clerk)",
+    "organisation": "Indian Railways Recruitment Boards (RRB)",
+    "sector": "govt",
+    "source_name": "Indian Railways RRB Portal",
+    "source_url": "https://indianrailways.gov.in/railwayboard/",
+    "location": "Railway Zones across India",
+    "required_skills": [
+      "Arithmetic",
+      "Logical Reasoning",
+      "General Awareness",
+      "Typing"
+    ],
+    "preferred_skills": [
+      "Customer Handling",
+      "Billing",
+      "MS Office"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th (+2 stage) or equivalent with typing skill for clerk posts.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RRB CEN notification.",
+    "salary_note": "7th CPC Levels 2 to 3 (see official notice)",
+    "how_to_apply": "Apply online on the designated regional RRB portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rrb-group-d",
+    "role": "RRB Level-1 (Group D — Track Maintainer / Assistant / Pointsman)",
+    "organisation": "Indian Railways Recruitment Boards (RRB)",
+    "sector": "govt",
+    "source_name": "Indian Railways RRB Portal",
+    "source_url": "https://indianrailways.gov.in/railwayboard/",
+    "location": "Railway Zones across India",
+    "required_skills": [
+      "Arithmetic",
+      "Logical Reasoning",
+      "Physical Fitness",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "Maintenance",
+      "PPE",
+      "Troubleshooting"
+    ],
+    "minimum_qualification": "10th / SSLC",
+    "qualification_notes": "10th pass OR ITI / NAC as specified in the official Railway CEN notice.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RRB Level-1 CEN notice for age and physical efficiency test rules.",
+    "salary_note": "7th CPC Pay Level 1 (see official notice)",
+    "how_to_apply": "Apply online via regional RRB website.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rrb-alp",
+    "role": "RRB Assistant Loco Pilot (ALP)",
+    "organisation": "Indian Railways Recruitment Boards (RRB)",
+    "sector": "govt",
+    "source_name": "Indian Railways RRB Portal",
+    "source_url": "https://indianrailways.gov.in/railwayboard/",
+    "location": "Railway Zones across India",
+    "required_skills": [
+      "Troubleshooting",
+      "Electrical Wiring",
+      "Maintenance",
+      "Logical Reasoning"
+    ],
+    "preferred_skills": [
+      "Arithmetic",
+      "Attention to Detail",
+      "PPE"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "Matriculation/SSLC plus ITI in specified trades, or Diploma/Degree in Engineering.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RRB ALP CEN notice for medical A-1 vision and age norms.",
+    "salary_note": "7th CPC Pay Level 2 (see official notice)",
+    "how_to_apply": "Apply online via official RRB recruitment portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-rrb-je",
+    "role": "RRB Junior Engineer (JE / DMS / CMA)",
+    "organisation": "Indian Railways Recruitment Boards (RRB)",
+    "sector": "govt",
+    "source_name": "Indian Railways RRB Portal",
+    "source_url": "https://indianrailways.gov.in/railwayboard/",
+    "location": "Railway Zones & Production Units across India",
+    "required_skills": [
+      "Troubleshooting",
+      "Maintenance",
+      "AutoCAD",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "Electrical Wiring",
+      "Site Supervision",
+      "SQL"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "3-year Engineering Diploma or B.E./B.Tech in relevant discipline (post-dependent).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official RRB JE CEN notification.",
+    "salary_note": "7th CPC Pay Level 6 (see official notice)",
+    "how_to_apply": "Apply online through regional RRB website.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-upsc-cse",
+    "role": "UPSC Civil Services Examination (IAS / IPS / IFS / Central Services)",
+    "organisation": "Union Public Service Commission (UPSC)",
+    "sector": "govt",
+    "source_name": "UPSC Official Portal",
+    "source_url": "https://www.upsc.gov.in/recruitment/recruitment-advertisement",
+    "location": "All India",
+    "required_skills": [
+      "Current Affairs",
+      "General Awareness",
+      "Research",
+      "Written Communication"
+    ],
+    "preferred_skills": [
+      "Decision Making",
+      "Leadership",
+      "Public Speaking"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Degree from a Central/State/Deemed university or equivalent qualification.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official UPSC CSE notification for age, attempts, and category rules.",
+    "salary_note": "All India / Central Group A Pay Levels (see official notice)",
+    "how_to_apply": "Apply online at upsconline.nic.in / upsc.gov.in during notification period.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-upsc-capf",
+    "role": "UPSC CAPF (Assistant Commandants)",
+    "organisation": "Union Public Service Commission (UPSC)",
+    "sector": "govt",
+    "source_name": "UPSC Official Portal",
+    "source_url": "https://www.upsc.gov.in/recruitment/recruitment-advertisement",
+    "location": "All India (BSF / CRPF / CISF / ITBP / SSB)",
+    "required_skills": [
+      "Leadership",
+      "Physical Fitness",
+      "General Awareness",
+      "Current Affairs"
+    ],
+    "preferred_skills": [
+      "Decision Making",
+      "Written Communication",
+      "NCC"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree plus physical efficiency & medical standards.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official UPSC CAPF (AC) notification.",
+    "salary_note": "Central Group A Pay Level 10 (see official notice)",
+    "how_to_apply": "Apply via upsconline.nic.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-upsc-cds",
+    "role": "UPSC Combined Defence Services (CDS — IMA / INA / AFA / OTA)",
+    "organisation": "Union Public Service Commission (UPSC)",
+    "sector": "govt",
+    "source_name": "UPSC Official Portal",
+    "source_url": "https://www.upsc.gov.in/recruitment/recruitment-advertisement",
+    "location": "All India Defence Academies",
+    "required_skills": [
+      "Physical Fitness",
+      "Leadership",
+      "Quantitative Aptitude",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "NCC",
+      "Communication",
+      "Teamwork"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Degree from recognized university (Engineering/Physics & Math for AFA/INA).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official UPSC CDS notice for academy-wise age and marital-status rules.",
+    "salary_note": "Defence Officer Pay Level 10 (see official notice)",
+    "how_to_apply": "Apply online at upsconline.nic.in; followed by SSB interview.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-upsc-ies",
+    "role": "UPSC Engineering Services Examination (ESE / IES)",
+    "organisation": "Union Public Service Commission (UPSC)",
+    "sector": "govt",
+    "source_name": "UPSC Official Portal",
+    "source_url": "https://www.upsc.gov.in/recruitment/recruitment-advertisement",
+    "location": "All India Central Engineering Cadres",
+    "required_skills": [
+      "Project Management",
+      "AutoCAD",
+      "Troubleshooting",
+      "Problem Solving"
+    ],
+    "preferred_skills": [
+      "Site Supervision",
+      "Electrical Wiring",
+      "Planning"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Degree in Engineering (Civil / Mechanical / Electrical / Electronics & Telecom).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official UPSC ESE notification.",
+    "salary_note": "Group A Engineering Services Pay Level 10 (see official notice)",
+    "how_to_apply": "Apply online at upsconline.nic.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-upsc-nda",
+    "role": "UPSC NDA & NA Examination",
+    "organisation": "Union Public Service Commission (UPSC)",
+    "sector": "govt",
+    "source_name": "UPSC Official Portal",
+    "source_url": "https://www.upsc.gov.in/recruitment/recruitment-advertisement",
+    "location": "Khadakwasla / Ezhimala (All India)",
+    "required_skills": [
+      "Arithmetic",
+      "Physical Fitness",
+      "General Awareness",
+      "Leadership"
+    ],
+    "preferred_skills": [
+      "NCC",
+      "Teamwork",
+      "Communication"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th class pass (Physics, Chemistry & Mathematics required for Air Force & Naval wings).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official UPSC NDA & NA notice for exact age & eligibility criteria.",
+    "salary_note": "Training stipend followed by Defence Officer scale (see official notice)",
+    "how_to_apply": "Apply online via upsconline.nic.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-state-psc-pcs",
+    "role": "State PSC Combined Civil / Administrative Services",
+    "organisation": "State Public Service Commissions",
+    "sector": "govt",
+    "source_name": "National Career Service / State PSC Portals",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "Current Affairs",
+      "General Awareness",
+      "Local Language",
+      "Written Communication"
+    ],
+    "preferred_skills": [
+      "Research",
+      "Leadership",
+      "Decision Making"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree plus state-specific language/domicile requirements where notified.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See respective State PSC official notification.",
+    "salary_note": "State Government Group A/B pay scales (see official notice)",
+    "how_to_apply": "Apply on your State PSC portal (e.g., KPSC, TNPSC, UPPSC, MPSC, BPSC).",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-state-psc-ldc",
+    "role": "State Secretariat / District Lower Division Clerk (LDC)",
+    "organisation": "State Staff Selection / State PSCs",
+    "sector": "govt",
+    "source_name": "National Career Service / State PSC Portals",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "Typing",
+      "MS Office",
+      "Local Language",
+      "Data Entry"
+    ],
+    "preferred_skills": [
+      "Arithmetic",
+      "General Awareness",
+      "MS Word"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th pass or equivalent; some states specify SSLC or computer certificate.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See respective State recruitment notification.",
+    "salary_note": "State clerical pay matrix (see official notice)",
+    "how_to_apply": "Apply through the State PSC / State Selection Board portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-state-psc-je",
+    "role": "State PWD / Irrigation Junior Engineer",
+    "organisation": "State Public Service / Technical Boards",
+    "sector": "govt",
+    "source_name": "National Career Service / State PSC Portals",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "AutoCAD",
+      "Site Supervision",
+      "Planning",
+      "Local Language"
+    ],
+    "preferred_skills": [
+      "Maintenance",
+      "Problem Solving",
+      "Excel"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "3-year Diploma or B.E./B.Tech in Civil/Mechanical/Electrical Engineering.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official State technical recruitment notice.",
+    "salary_note": "State Government engineering pay band (see official notice)",
+    "how_to_apply": "Apply on respective State PSC or technical board portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-state-psc-lab-asst",
+    "role": "State Health / Forensic Lab Assistant",
+    "organisation": "State Medical & Health Recruitment Boards",
+    "sector": "govt",
+    "source_name": "National Career Service / State Health Boards",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "Patient Care",
+      "Attention to Detail",
+      "Data Entry",
+      "First Aid"
+    ],
+    "preferred_skills": [
+      "Local Language",
+      "MS Office",
+      "Research"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "12th Science with DMLT / Diploma in Lab Technology (varies by state).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official State health board notice.",
+    "salary_note": "State paramedical pay scale (see official notice)",
+    "how_to_apply": "Apply via state medical/health recruitment board portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-teach-ctet-prt",
+    "role": "Primary Teacher (PRT — Classes I to V via CTET / TET)",
+    "organisation": "Central & State Government Schools (KVS / NVS / State)",
+    "sector": "govt",
+    "source_name": "CTET / CBSE Official Portal",
+    "source_url": "https://ctet.nic.in/",
+    "location": "All India",
+    "required_skills": [
+      "Teaching",
+      "Lesson Planning",
+      "Communication",
+      "Empathy"
+    ],
+    "preferred_skills": [
+      "Local Language",
+      "Creativity",
+      "Presentation Skills"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th with D.El.Ed / B.El.Ed plus CTET/State TET Paper-I qualification per NCTE norms.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official KVS/State teacher recruitment notification (CTET itself has no upper age limit).",
+    "salary_note": "7th CPC Pay Level 6 for regular PRT posts (see official notice)",
+    "how_to_apply": "Qualify CTET/TET, then apply to KVS, NVS, DSSSB, or State Teacher Boards.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-teach-ctet-tgt",
+    "role": "Trained Graduate Teacher (TGT — Classes VI to X)",
+    "organisation": "KVS / NVS / EMRS / State Government Schools",
+    "sector": "govt",
+    "source_name": "KVS / CTET Official Portals",
+    "source_url": "https://kvsangathan.nic.in/",
+    "location": "All India",
+    "required_skills": [
+      "Teaching",
+      "Lesson Planning",
+      "Communication",
+      "Mentoring"
+    ],
+    "preferred_skills": [
+      "Public Speaking",
+      "Research",
+      "MS Office"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree in teaching subject, B.Ed, and CTET/State TET Paper-II qualification.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official KVS / NVS / State TGT notification.",
+    "salary_note": "7th CPC Pay Level 7 (see official notice)",
+    "how_to_apply": "Apply online on kvsangathan.nic.in, navodaya.gov.in, or state portals.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-teach-pgt",
+    "role": "Post Graduate Teacher (PGT — Classes XI to XII)",
+    "organisation": "KVS / NVS / DSSSB / State Higher Secondary",
+    "sector": "govt",
+    "source_name": "KVS / Official Recruitment Portals",
+    "source_url": "https://kvsangathan.nic.in/",
+    "location": "All India",
+    "required_skills": [
+      "Teaching",
+      "Lesson Planning",
+      "Research",
+      "Presentation Skills"
+    ],
+    "preferred_skills": [
+      "Mentoring",
+      "Public Speaking",
+      "Writing"
+    ],
+    "minimum_qualification": "Postgraduate",
+    "qualification_notes": "Master's degree in relevant subject with B.Ed per NCTE/KVS rules.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official KVS / DSSSB / State PGT notification.",
+    "salary_note": "7th CPC Pay Level 8 (see official notice)",
+    "how_to_apply": "Apply online through kvsangathan.nic.in or state education board portals.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-police-constable",
+    "role": "State Police Constable / Armed Police",
+    "organisation": "State Police Recruitment Boards",
+    "sector": "govt",
+    "source_name": "National Career Service / State Police Portals",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "Physical Fitness",
+      "Local Language",
+      "General Awareness",
+      "Arithmetic"
+    ],
+    "preferred_skills": [
+      "Driving Licence",
+      "NCC",
+      "First Aid"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "10th or 12th pass depending on the state, plus physical & medical standards.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official State Police Recruitment Board advertisement.",
+    "salary_note": "State Police Constable pay scale (see official notice)",
+    "how_to_apply": "Apply via your State Police Recruitment Board portal.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-police-si",
+    "role": "State Police Sub-Inspector (SI)",
+    "organisation": "State Police Recruitment Boards / PSCs",
+    "sector": "govt",
+    "source_name": "National Career Service / State Police Portals",
+    "source_url": "https://www.ncs.gov.in/",
+    "location": "State-wise across India",
+    "required_skills": [
+      "Physical Fitness",
+      "Leadership",
+      "Logical Reasoning",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "Local Language",
+      "Decision Making",
+      "NCC"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Graduation in any stream plus state physical measurement & endurance tests.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official State SI notification.",
+    "salary_note": "State Police Sub-Inspector pay scale (see official notice)",
+    "how_to_apply": "Apply via the State Police Board / State PSC website.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-defence-agniveer-gd",
+    "role": "Indian Army Agniveer (General Duty / Technical / Tradesman)",
+    "organisation": "Indian Army (Ministry of Defence)",
+    "sector": "govt",
+    "source_name": "Join Indian Army Official Portal",
+    "source_url": "https://joinindianarmy.nic.in/",
+    "location": "All India Regiments",
+    "required_skills": [
+      "Physical Fitness",
+      "Teamwork",
+      "Arithmetic",
+      "General Awareness"
+    ],
+    "preferred_skills": [
+      "NCC",
+      "First Aid",
+      "Driving Licence"
+    ],
+    "minimum_qualification": "10th / SSLC",
+    "qualification_notes": "10th/SSLC for GD (12th Science for Technical; 8th/10th for Tradesman) per official notification.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official Join Indian Army notification for strict age & physical norms.",
+    "salary_note": "Agniveer package per Ministry of Defence notice",
+    "how_to_apply": "Register and apply at joinindianarmy.nic.in during rally/CEE notification.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-defence-airforce-agniveervayu",
+    "role": "Indian Air Force Agniveervayu (Science & Other than Science)",
+    "organisation": "Indian Air Force (CASB)",
+    "sector": "govt",
+    "source_name": "IAF Agniveervayu Portal",
+    "source_url": "https://agnipathvayu.cdac.in/",
+    "location": "All India Air Force Stations",
+    "required_skills": [
+      "Physical Fitness",
+      "Arithmetic",
+      "Logical Reasoning",
+      "Communication"
+    ],
+    "preferred_skills": [
+      "Troubleshooting",
+      "NCC",
+      "Teamwork"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "12th pass (Math/Physics/English for Science stream) or 3-year Engineering Diploma.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official CASB / Agnipath Vayu notification.",
+    "salary_note": "Agniveervayu package per official notice",
+    "how_to_apply": "Apply online at agnipathvayu.cdac.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-defence-coastguard-navik",
+    "role": "Indian Coast Guard Navik (General Duty / Domestic Branch)",
+    "organisation": "Indian Coast Guard",
+    "sector": "govt",
+    "source_name": "Join Indian Coast Guard Portal",
+    "source_url": "https://joinindiancoastguard.cdac.in/",
+    "location": "Coastal Stations across India",
+    "required_skills": [
+      "Physical Fitness",
+      "Arithmetic",
+      "General Awareness",
+      "Teamwork"
+    ],
+    "preferred_skills": [
+      "First Aid",
+      "Maintenance",
+      "NCC"
+    ],
+    "minimum_qualification": "10th / SSLC",
+    "qualification_notes": "10th pass for Navik (DB); 12th with Maths & Physics for Navik (GD).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official Indian Coast Guard CGEPT notification.",
+    "salary_note": "Central Pay Level 3 (see official notice)",
+    "how_to_apply": "Apply online at joinindiancoastguard.cdac.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-postal-gds",
+    "role": "India Post Gramin Dak Sevak (GDS — BPM / ABPM / Dak Sevak)",
+    "organisation": "Department of Posts (India Post)",
+    "sector": "govt",
+    "source_name": "India Post GDS Portal",
+    "source_url": "https://indiapostgdsonline.gov.in/",
+    "location": "Postal Circles across India",
+    "required_skills": [
+      "Local Language",
+      "Arithmetic",
+      "Customer Handling",
+      "MS Office"
+    ],
+    "preferred_skills": [
+      "Typing",
+      "Data Entry",
+      "Physical Fitness"
+    ],
+    "minimum_qualification": "10th / SSLC",
+    "qualification_notes": "10th standard pass with Mathematics and English plus compulsory local language knowledge.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official India Post GDS notification.",
+    "salary_note": "TRCA pay slab per Department of Posts notice",
+    "how_to_apply": "Apply online via indiapostgdsonline.gov.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-postal-pa-sa",
+    "role": "Postal Assistant / Sorting Assistant (via SSC)",
+    "organisation": "Department of Posts (India Post)",
+    "sector": "govt",
+    "source_name": "India Post / SSC Portal",
+    "source_url": "https://www.indiapost.gov.in/",
+    "location": "Postal Divisions across India",
+    "required_skills": [
+      "Data Entry",
+      "Typing",
+      "Quantitative Aptitude",
+      "Customer Service"
+    ],
+    "preferred_skills": [
+      "Local Language",
+      "MS Office",
+      "Organization"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Bachelor's degree plus basic computer proficiency (recruited via SSC CGL).",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official SSC / Department of Posts notification.",
+    "salary_note": "7th CPC Pay Level 4 (see official notice)",
+    "how_to_apply": "Apply through SSC CGL notification at ssc.gov.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-postal-mts-postman",
+    "role": "Postman / Mail Guard / Postal MTS",
+    "organisation": "Department of Posts (India Post)",
+    "sector": "govt",
+    "source_name": "India Post Official Portal",
+    "source_url": "https://www.indiapost.gov.in/",
+    "location": "Postal Circles across India",
+    "required_skills": [
+      "Local Language",
+      "Arithmetic",
+      "General Awareness",
+      "Physical Fitness"
+    ],
+    "preferred_skills": [
+      "Driving Licence",
+      "Customer Handling",
+      "Time Management"
+    ],
+    "minimum_qualification": "12th / Higher Secondary",
+    "qualification_notes": "10th for MTS; 12th pass plus local language & two-wheeler licence rules for Postman.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official India Post circle notification.",
+    "salary_note": "7th CPC Pay Levels 1 to 3 (see official notice)",
+    "how_to_apply": "Apply through India Post circle recruitment announcements.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-psu-ongc-gt",
+    "role": "ONGC Graduate Trainee (Engineering / Geosciences / Finance)",
+    "organisation": "Oil and Natural Gas Corporation (ONGC — Maharatna PSU)",
+    "sector": "govt",
+    "source_name": "ONGC India Careers",
+    "source_url": "https://ongcindia.com/",
+    "location": "Pan India (Onshore / Offshore)",
+    "required_skills": [
+      "Problem Solving",
+      "Project Management",
+      "Data Analysis",
+      "Troubleshooting"
+    ],
+    "preferred_skills": [
+      "AutoCAD",
+      "Python",
+      "PPE"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Engineering / PG degree with valid GATE score (or CA/ICWA/MBA for Finance/HR) per notice.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official ONGC E1 Executive recruitment notice.",
+    "salary_note": "PSU E1 Executive pay scale (see official notice)",
+    "how_to_apply": "Apply online at ongcindia.com with GATE registration details.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-psu-ntpc-eet",
+    "role": "NTPC Engineering Executive Trainee",
+    "organisation": "NTPC Limited (Maharatna PSU)",
+    "sector": "govt",
+    "source_name": "NTPC Careers Portal",
+    "source_url": "https://careers.ntpc.co.in/",
+    "location": "Power Plants across India",
+    "required_skills": [
+      "Electrical Wiring",
+      "Maintenance",
+      "Troubleshooting",
+      "Planning"
+    ],
+    "preferred_skills": [
+      "AutoCAD",
+      "PPE",
+      "Site Supervision"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "Full-time Bachelor's degree in Engineering/Technology with GATE score.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official NTPC EET advertisement.",
+    "salary_note": "PSU E1 pay scale (see official notice)",
+    "how_to_apply": "Apply online at careers.ntpc.co.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-psu-bhel-et",
+    "role": "BHEL Engineer Trainee / Supervisor Trainee",
+    "organisation": "Bharat Heavy Electricals Limited (BHEL — Maharatna PSU)",
+    "sector": "govt",
+    "source_name": "BHEL Careers Portal",
+    "source_url": "https://careers.bhel.in/",
+    "location": "Manufacturing Units across India",
+    "required_skills": [
+      "Troubleshooting",
+      "AutoCAD",
+      "CNC",
+      "Planning"
+    ],
+    "preferred_skills": [
+      "Milling",
+      "PPE",
+      "Project Management"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "Diploma for Supervisor Trainee; B.E./B.Tech for Engineer Trainee.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official BHEL recruitment notice.",
+    "salary_note": "PSU Executive / Supervisory scale (see official notice)",
+    "how_to_apply": "Apply online via careers.bhel.in.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-psu-iocl-tech",
+    "role": "IOCL Junior Engineering Assistant / Apprentice",
+    "organisation": "Indian Oil Corporation Limited (IOCL — Maharatna PSU)",
+    "sector": "govt",
+    "source_name": "IOCL Careers Portal",
+    "source_url": "https://iocl.com/latest-job-openings",
+    "location": "Refineries & Pipelines across India",
+    "required_skills": [
+      "Maintenance",
+      "Troubleshooting",
+      "PPE",
+      "Physical Fitness"
+    ],
+    "preferred_skills": [
+      "Electrical Wiring",
+      "First Aid",
+      "Site Supervision"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "3-year Engineering Diploma or ITI / B.Sc (PCM) depending on trade/post.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official IOCL refinery/marketing division notice.",
+    "salary_note": "PSU non-executive Grade IV scale (see official notice)",
+    "how_to_apply": "Apply online at iocl.com/latest-job-openings.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-psu-bel-pe",
+    "role": "BEL Probationary Engineer / Project Engineer (CS & Electronics)",
+    "organisation": "Bharat Electronics Limited (BEL — Navratna PSU)",
+    "sector": "govt",
+    "source_name": "BEL Careers Portal",
+    "source_url": "https://bel-india.in/careers/",
+    "location": "Bengaluru / Ghaziabad / Pune / Panchkula",
+    "required_skills": [
+      "C++",
+      "Python",
+      "Linux",
+      "Networking"
+    ],
+    "preferred_skills": [
+      "Java",
+      "Git",
+      "Cybersecurity"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "B.E. / B.Tech in Electronics, Computer Science, or related engineering discipline.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official BEL unit advertisement.",
+    "salary_note": "PSU E-II / Project Engineer consolidated scale (see official notice)",
+    "how_to_apply": "Apply online via bel-india.in/careers/.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-isro-sc-tech",
+    "role": "ISRO Scientist / Engineer 'SC' & Technical Assistant",
+    "organisation": "Indian Space Research Organisation (ISRO)",
+    "sector": "govt",
+    "source_name": "ISRO Careers Portal",
+    "source_url": "https://www.isro.gov.in/Careers.html",
+    "location": "Bengaluru / Thiruvananthapuram / Ahmedabad / Sriharikota",
+    "required_skills": [
+      "Python",
+      "C++",
+      "Data Analysis",
+      "Linux"
+    ],
+    "preferred_skills": [
+      "Machine Learning",
+      "Troubleshooting",
+      "Git"
+    ],
+    "minimum_qualification": "Graduate",
+    "qualification_notes": "B.E./B.Tech (First Class) for Scientist/Engineer 'SC'; First Class Diploma for Technical Assistant.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official ISRO ICRB / Centre advertisement.",
+    "salary_note": "Central 7th CPC Level 10 (Scientist) / Level 7 (Tech Asst)",
+    "how_to_apply": "Apply online at isro.gov.in/Careers.html when ICRB notice is published.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  },
+  {
+    "id": "govt-drdo-ceptam-sta",
+    "role": "DRDO CEPTAM Senior Technical Assistant-B & Technician-A",
+    "organisation": "Defence Research & Development Organisation (DRDO)",
+    "sector": "govt",
+    "source_name": "DRDO Careers Portal",
+    "source_url": "https://drdo.gov.in/drdo/careers",
+    "location": "DRDO Labs across India",
+    "required_skills": [
+      "Troubleshooting",
+      "Python",
+      "Linux",
+      "Attention to Detail"
+    ],
+    "preferred_skills": [
+      "CNC",
+      "Electrical Wiring",
+      "SQL"
+    ],
+    "minimum_qualification": "ITI / Diploma",
+    "qualification_notes": "10th + ITI for Tech-A; B.Sc or 3-year Diploma in Engineering/Tech for STA-B.",
+    "experience_required": "Entry (0-2 yrs)",
+    "age_limit_note": "See official DRDO CEPTAM advertisement.",
+    "salary_note": "7th CPC Level 2 (Tech-A) / Level 6 (STA-B)",
+    "how_to_apply": "Apply online at drdo.gov.in/drdo/careers when CEPTAM cycle opens.",
+    "last_verified_date": "",
+    "verified": false,
+    "listing_kind": "recurring_exam_reference"
+  }
+]

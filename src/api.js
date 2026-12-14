@@ -1,4 +1,4 @@
-const API_ROOT = '/api';
+const API_ROOT = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 const LEGACY_TOKEN_KEY = 'pathway-api-token';
 
 export function setAccessToken() {
@@ -12,7 +12,7 @@ export async function api(path, options = {}) {
   }
   let response;
   try {
-    response = await fetch(`${API_ROOT}${path}`, { ...options, headers, credentials: 'include' });
+    response = await fetch(`${API_ROOT}${path.startsWith('/') ? path : `/${path}`}`, { ...options, headers, credentials: 'include' });
   } catch {
     throw new Error('Cannot reach the Pathway API. Start the backend on port 8000.');
   }

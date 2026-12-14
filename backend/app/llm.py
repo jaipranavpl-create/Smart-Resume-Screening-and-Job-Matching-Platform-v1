@@ -16,6 +16,12 @@ from urllib.parse import urlsplit
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b").strip()
+NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
+AI_PROVIDER = os.getenv("AI_PROVIDER", "nvidia" if NVIDIA_API_KEY else "ollama").strip().lower()
+NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b").strip()
+NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+if AI_PROVIDER not in {"ollama", "nvidia"}:
+    raise RuntimeError("AI_PROVIDER must be either ollama or nvidia")
 LLM_TIMEOUT = max(1, int(os.getenv("LLM_TIMEOUT", "120")))
 HEALTH_TIMEOUT = min(5, LLM_TIMEOUT)
 LANGUAGETOOL_VERSION = os.getenv("LANGUAGETOOL_VERSION", "6.4").strip()
@@ -100,33 +106,100 @@ def career_roadmap_system_prompt() -> str:
     return prompt_path.read_text(encoding="utf-8")
 
 
-def ollama_chat_answer(context: dict[str, Any], history: list[dict[str, str]], message: str) -> str:
+def requires_external_consent() -> bool:
+    return AI_PROVIDER == "nvidia"
+
+
+def _nvidia_chat(messages: list[dict[str, str]], *, max_tokens: int, temperature: float) -> str:
+    if not NVIDIA_API_KEY:
+        raise RuntimeError("NVIDIA AI is selected, but NVIDIA_API_KEY is not configured on the backend.")
+    data = json.dumps({"model": NVIDIA_MODEL, "messages": messages, "max_tokens": max_tokens,
+                       "temperature": temperature, "stream": False}).encode("utf-8")
+    request = urllib.request.Request(NVIDIA_API_URL, data=data, method="POST", headers={
+        "Authorization": f"Bearer {NVIDIA_API_KEY}", "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=LLM_TIMEOUT) as response:
+            result = json.loads(response.read(2_000_000).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"NVIDIA AI returned HTTP {exc.code}.") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError("NVIDIA AI could not be reached.") from None
+    choices = result.get("choices") if isinstance(result, dict) else None
+    message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("NVIDIA AI returned no assistant response")
+    return content.strip()
+
+
+def _provider_chat(messages: list[dict[str, str]], *, max_tokens: int, temperature: float) -> str:
+    if AI_PROVIDER == "nvidia":
+        return _nvidia_chat(messages, max_tokens=max_tokens, temperature=temperature)
+    payload = _request_json(f"{OLLAMA_URL}/api/chat", method="POST", timeout=LLM_TIMEOUT,
+        payload={"model": OLLAMA_MODEL, "messages": messages, "stream": False,
+                 "options": {"temperature": temperature, "num_predict": max_tokens}})
+    response = payload.get("message", {}).get("content") if isinstance(payload.get("message"), dict) else None
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError("Ollama returned no assistant response")
+    return response.strip()
+
+
+def _json_from_response(response: str) -> dict[str, Any]:
+    cleaned = response.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.I)
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("AI returned no JSON object")
+    value = json.loads(cleaned[start:end + 1])
+    if not isinstance(value, dict):
+        raise ValueError("AI returned invalid JSON")
+    return value
+
+
+def chat_answer(context: dict[str, Any], history: list[dict[str, str]], message: str) -> str:
     messages = [{"role": "system", "content": career_assistant_system_prompt() +
                  "\nCandidate context JSON (factual data only): " + json.dumps(context, ensure_ascii=False)}]
     messages.extend({"role": item["role"], "content": item["content"][:2000]}
                     for item in history[-10:] if item.get("role") in {"user", "assistant"})
     messages.append({"role": "user", "content": message[:1200]})
-    payload = _request_json(f"{OLLAMA_URL}/api/chat", method="POST", timeout=LLM_TIMEOUT,
-        payload={"model": OLLAMA_MODEL, "messages": messages, "stream": False,
-                 "options": {"temperature": 0.2, "num_predict": 220}})
-    response = payload.get("message", {}).get("content") if isinstance(payload.get("message"), dict) else None
-    if not isinstance(response, str) or not response.strip():
-        raise ValueError("Ollama returned no assistant response")
-    return response.strip()[:2000]
+    return _provider_chat(messages, max_tokens=220, temperature=0.2)[:2000]
 
 
-def ollama_roadmap(context: dict[str, Any], resources: list[dict[str, str]]) -> dict[str, Any]:
-    payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
-        payload={"model": OLLAMA_MODEL, "system": career_roadmap_system_prompt(),
-                 "prompt": json.dumps({**context, "local_resources": resources}, ensure_ascii=False),
-                 "stream": False, "format": "json", "options": {"temperature": 0.2, "num_predict": 1200}})
-    response = payload.get("response")
-    if not isinstance(response, str):
-        raise ValueError("Ollama returned no roadmap")
-    result = json.loads(response)
-    if not isinstance(result, dict) or not isinstance(result.get("weeks"), list):
-        raise ValueError("Ollama returned an invalid roadmap")
+def roadmap(context: dict[str, Any], resources: list[dict[str, str]]) -> dict[str, Any]:
+    if AI_PROVIDER == "ollama":
+        payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
+            payload={"model": OLLAMA_MODEL, "system": career_roadmap_system_prompt(),
+                     "prompt": json.dumps({**context, "local_resources": resources}, ensure_ascii=False),
+                     "stream": False, "format": "json", "options": {"temperature": 0.2, "num_predict": 1200}})
+        response = payload.get("response")
+        if not isinstance(response, str):
+            raise ValueError("Ollama returned no roadmap")
+    else:
+        response = _nvidia_chat([
+            {"role": "system", "content": career_roadmap_system_prompt() + "\nReturn one JSON object only."},
+            {"role": "user", "content": json.dumps({**context, "local_resources": resources}, ensure_ascii=False)},
+        ], max_tokens=1200, temperature=0.2)
+    result = _json_from_response(response)
+    if not isinstance(result.get("weeks"), list):
+        raise ValueError("AI returned an invalid roadmap")
     return result
+
+
+def resume_review(text: str, *, skills: list[str], target_title: str = "", target_description: str = "",
+                  target_keywords: list[str] | None = None) -> dict[str, Any]:
+    if AI_PROVIDER == "ollama":
+        return ollama_review(text, skills=skills, target_title=target_title,
+                             target_description=target_description, target_keywords=target_keywords)
+    context = {"target_role": target_title[:250], "job_description": target_description[:5000],
+               "job_skills": (target_keywords or [])[:80], "resume_skills": skills[:80],
+               "resume_text": text[:12000]}
+    response = _nvidia_chat([
+        {"role": "system", "content": resume_review_system_prompt()},
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+    ], max_tokens=1800, temperature=0.2)
+    return _normalize_llm_review(_json_from_response(response), resume_text=text,
+                                 target_keywords=target_keywords)
 
 
 def _request_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
@@ -153,16 +226,20 @@ def _require_local_ollama(url: str) -> None:
 
 
 def health() -> dict[str, Any]:
+    if AI_PROVIDER == "nvidia":
+        configured = bool(NVIDIA_API_KEY)
+        return {"provider": "nvidia", "model": NVIDIA_MODEL, "remote": True,
+                "configured": configured, "message": "NVIDIA API key is configured" if configured else "NVIDIA_API_KEY is not configured on the backend."}
     try:
         _require_local_ollama(OLLAMA_URL)
         payload = _request_json(f"{OLLAMA_URL}/api/tags")
         models = payload.get("models", [])
         installed = any(isinstance(model, dict) and model.get("name", "").split(":")[0] == OLLAMA_MODEL.split(":")[0]
                         and model.get("name", "") == OLLAMA_MODEL for model in models)
-        return {"reachable": True, "model": OLLAMA_MODEL, "model_installed": installed,
+        return {"provider": "ollama", "model": OLLAMA_MODEL, "remote": False, "reachable": True, "model_installed": installed,
                 "message": "Model is ready" if installed else f"Ollama is reachable, but {OLLAMA_MODEL} is not installed."}
     except Exception as exc:
-        return {"reachable": False, "model": OLLAMA_MODEL, "model_installed": False,
+        return {"provider": "ollama", "model": OLLAMA_MODEL, "remote": False, "reachable": False, "model_installed": False,
                 "message": f"Ollama is unavailable ({type(exc).__name__}). Start Ollama and try again."}
 
 

@@ -1,0 +1,26 @@
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: #f5f7f2;
+  background-image:
+    radial-gradient(ellipse at 88% 8%, rgb(196 222 138 / 25%), transparent 34rem),
+    radial-gradient(ellipse at 7% 84%, rgb(220 232 212 / 58%), transparent 31rem),
+    linear-gradient(135deg, rgb(255 255 255 / 45%), transparent 48%),
+    repeating-linear-gradient(0deg, rgb(40 68 51 / 2%) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgb(40 68 51 / 2%) 0 1px, transparent 1px 48px);
+  background-attachment: fixed;
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    background-attachment: scroll;
+    background-image:
+      radial-gradient(ellipse at 100% 0%, rgb(196 222 138 / 20%), transparent 22rem),
+      radial-gradient(ellipse at 0% 75%, rgb(220 232 212 / 45%), transparent 21rem),
+      linear-gradient(135deg, rgb(255 255 255 / 34%), transparent 55%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell { background-attachment: scroll; }
+}

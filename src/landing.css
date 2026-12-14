@@ -38,3 +38,41 @@
 .hm-hero-video{inset:auto;left:50%;top:50%;right:auto;bottom:auto;width:max(100vw,177.78vh);width:max(100vw,177.78svh);height:auto;aspect-ratio:16/9;transform:translate(-50%,-50%) scale(1.04)}
 
 .hm-hero-video{inset:-18px;left:auto;top:auto;right:auto;bottom:auto;width:calc(100% + 36px);height:calc(100% + 36px);aspect-ratio:auto;object-fit:cover;transform:scale(1.04)}
+
+/* 1. Landing page – AI scanning status overlay on demo resume card */
+.hm-resume-card { position: relative; overflow: hidden; }
+.hm-scan-status {
+  position: absolute;
+  z-index: 3;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 99px;
+  background: rgb(23 46 35 / 92%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #d5f36a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: calc(var(--scan-opacity, 0) * 1);
+  transition: opacity .15s;
+}
+.hm-scan-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #d5f36a;
+  flex: none;
+  animation: hm-scan-dot-pulse 1s ease-in-out infinite;
+}
+@keyframes hm-scan-dot-pulse {
+  0%,100% { opacity:.4; transform:scale(.82); }
+  50%      { opacity:1;  transform:scale(1); }
+}
+@media(prefers-reduced-motion:reduce) { .hm-scan-dot { animation:none; } }

@@ -222,6 +222,7 @@ export default function MarketingLanding({ onLogin, onSignup, onRecruiterSignup 
             <div className="hm-resume-lines"><b/><i/><i/><i/><b/><i/><i/><b/><i/><i/></div>
             <div className="hm-skill-list"><span className="hm-skill">Tally</span><span className="hm-skill">GST</span><span className="hm-skill">Excel</span><span className="hm-skill">Accounting</span></div>
             <div className="hm-resume-foot"><div className="hm-match-ring"><svg viewBox="0 0 88 88"><circle className="hm-ring-track" cx="44" cy="44" r="40"/><circle ref={ringRef} className="hm-ring-progress" cx="44" cy="44" r="40"/></svg><strong ref={percentRef}>0%</strong></div><p><b>Illustrative match</b><span>Example Accounts Executive role</span></p></div>
+            <div className="hm-scan-status" aria-hidden="true"><span className="hm-scan-dot"/><span>AI SCANNING…</span></div>
             <div className="hm-scan-line" ref={scanRef} aria-hidden="true"/>
           </article>
           <div className="hm-live-jobs">

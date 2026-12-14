@@ -121,7 +121,7 @@ SKILLS.extend([
     "Attention to Detail", "Negotiation", "Conflict Resolution", "Mentoring", "Decision Making",
     "Presentation Skills", "Written Communication", "Verbal Communication", "Customer Success",
     "Organization", "Creativity", "Empathy", "Planning", "Problem Solving", "Work Ethic",
-    "Maintenance", "Inventory", "Editing", "System Architecture", "Documentation",
+    "Maintenance", "Inventory", "Editing", "System Architecture", "Documentation", "REST APIs",
 ])
 SKILL_ALIASES = {
     "bookkeeping": "Bookkeeping", "accounts payable": "Accounts Payable", "accounts receivable": "Accounts Receivable",
@@ -172,12 +172,56 @@ SKILL_ALIASES.update({
     "customer success": "Customer Success", "organization skills": "Organization",
     "organizational skills": "Organization", "problem-solving": "Problem Solving",
     "r language": "R Programming", "programming in r": "R Programming",
+    "rest api": "REST APIs", "restful api": "REST APIs", "restful apis": "REST APIs",
 })
 
 
 def canonical_skill(skill: str) -> str:
     key = skill.strip().casefold()
     return SKILL_ALIASES.get(key, next((s for s in SKILLS if s.casefold() == key), skill.strip().title()))
+
+
+# A skill on the left is evidence of every skill on its right: a Django developer writes Python,
+# a PostgreSQL user writes SQL. Implied skills count toward a match, and the match explains which
+# resume skill implied them. Keep entries to implications a recruiter would accept without argument.
+SKILL_IMPLIES: dict[str, tuple[str, ...]] = {
+    # Python ecosystem
+    "Django": ("Python",), "Flask": ("Python",), "FastAPI": ("Python",), "Pandas": ("Python",),
+    "Scikit-learn": ("Python", "Machine Learning"), "PyTorch": ("Python", "Deep Learning"),
+    "TensorFlow": ("Python", "Deep Learning"), "Jupyter": ("Python",), "LangChain": ("Python",),
+    "Deep Learning": ("Machine Learning",),
+    # JavaScript / TypeScript ecosystem
+    "TypeScript": ("JavaScript",), "React": ("JavaScript",), "Next.js": ("React", "JavaScript"),
+    "Vue.js": ("JavaScript",), "Angular": ("TypeScript", "JavaScript"), "Svelte": ("JavaScript",),
+    "Node.js": ("JavaScript",), "Express.js": ("Node.js", "JavaScript"), "NestJS": ("Node.js", "TypeScript"),
+    "React Native": ("React", "JavaScript"), "Redux": ("React", "JavaScript"), "jQuery": ("JavaScript",),
+    "Tailwind CSS": ("CSS",), "Bootstrap": ("CSS", "HTML"),
+    # JVM, .NET, others
+    "Spring Boot": ("Java",), "Kotlin": ("Java",), "ASP.NET": (".NET", "C#"), "Laravel": ("PHP",),
+    "Ruby on Rails": ("Ruby",), "Flutter": ("Dart",),
+    # Databases
+    "PostgreSQL": ("SQL",), "MySQL": ("SQL",), "SQLite": ("SQL",), "MariaDB": ("SQL",),
+    "BigQuery": ("SQL",), "Snowflake": ("SQL",), "Amazon Redshift": ("SQL",),
+    # Infrastructure
+    "Kubernetes": ("Docker",), "GitHub Actions": ("CI/CD", "Git"), "GitLab CI": ("CI/CD", "Git"),
+    "Jenkins": ("CI/CD",), "Tally Prime": ("Tally",),
+}
+
+
+def expand_skills(skills: list[str]) -> tuple[set[str], dict[str, str]]:
+    """Return casefolded canonical skills plus implied ones, and {implied: source} for explanations."""
+    have = {canonical_skill(s).casefold() for s in skills}
+    implied_by: dict[str, str] = {}
+    queue = [canonical_skill(s) for s in skills]
+    while queue:  # follow chains such as Next.js -> React -> JavaScript
+        source = queue.pop()
+        for target in SKILL_IMPLIES.get(source, ()):
+            key = target.casefold()
+            if key not in have:
+                have.add(key)
+                implied_by[target] = implied_by.get(source, source)
+                queue.append(target)
+    return have, implied_by
 
 
 QUALIFICATION_PATTERNS = [
@@ -382,6 +426,8 @@ def initialize_db() -> None:
             "category": "TEXT NOT NULL DEFAULT ''",
             "auth_provider": "TEXT NOT NULL DEFAULT 'password'",
             "google_sub": "TEXT NOT NULL DEFAULT ''",
+            # Existing accounts stay approved; new recruiter sign-ups are inserted with approved=0.
+            "approved": "INTEGER NOT NULL DEFAULT 1",
         }.items():
             if column not in user_columns:
                 db.execute(f"ALTER TABLE users ADD COLUMN {column} {declaration}")
@@ -623,6 +669,7 @@ def public_user(row: sqlite3.Row) -> dict[str, Any]:
         "category": row["category"] if "category" in keys else "",
         "auth_provider": (row["auth_provider"] if "auth_provider" in keys and row["auth_provider"] else "password"),
         "has_password": bool(row["password_hash"]) if "password_hash" in keys else True,
+        "approved": bool(row["approved"]) if "approved" in keys else True,
     }
 
 
@@ -643,10 +690,15 @@ def current_user(request: Request, credentials: HTTPAuthorizationCredentials | N
     return public_user(row)
 
 
+RECRUITER_PENDING_MESSAGE = "Your recruiter account is waiting for administrator approval"
+
+
 def require_roles(*roles: str):
     def check(user: dict = Depends(current_user)):
         if user["role"] not in roles:
             raise HTTPException(status_code=403, detail="Your account role cannot perform this action")
+        if user["role"] == "recruiter" and not user.get("approved", True):
+            raise HTTPException(status_code=403, detail=RECRUITER_PENDING_MESSAGE)
         return user
     return check
 
@@ -724,6 +776,10 @@ class StatusInput(BaseModel):
 
 class AdminUserActiveInput(BaseModel):
     active: bool
+
+
+class AdminRecruiterApprovalInput(BaseModel):
+    approved: bool
 
 
 class AdminJobActiveInput(BaseModel):
@@ -1337,7 +1393,7 @@ def tfidf_cosine_similarity(first: str, second: str) -> float | None:
 def compute_match(resume_text: str, resume_skills: list[str], job: dict[str, Any],
                   precomputed_semantic: float | None = None, use_precomputed: bool = False) -> dict[str, Any]:
     job_skills = job.get("skills", [])
-    norm_resume = {canonical_skill(s).casefold() for s in resume_skills}
+    norm_resume, implied_by = expand_skills(resume_skills)
     canonical_jobs = {s: canonical_skill(s) for s in job_skills}
     norm_job = {skill.casefold() for skill in canonical_jobs.values()}
     common = norm_resume & norm_job
@@ -1373,7 +1429,10 @@ def compute_match(resume_text: str, resume_skills: list[str], job: dict[str, Any
     else:
         explanation = "No structured skills were listed and there was not enough readable text to calculate a similarity score."
     matched = sorted({canonical_skill(s) for s in job_skills if canonical_skill(s).casefold() in common})
-    return {"score": score, "matched_skills": matched, "missing_skills": missing, "method": method,
+    implied = {skill: implied_by[skill] for skill in matched if skill in implied_by}
+    if implied:
+        explanation += " Counted from related experience: " + ", ".join(f"{k} (via {v})" for k, v in implied.items()) + "."
+    return {"score": score, "matched_skills": matched, "implied_skills": implied, "missing_skills": missing, "method": method,
             "skill_overlap": round(overlap * 100), "semantic_similarity": semantic_score,
             "text_similarity": round(text_similarity * 100) if text_similarity is not None else None,
             "explanation": explanation}
@@ -1811,8 +1870,9 @@ def register(payload: RegisterInput, response: Response):
     user_id = str(uuid.uuid4())
     try:
         with connect() as db:
-            db.execute("INSERT INTO users(id,email,full_name,role,password_hash,created_at) VALUES(?,?,?,?,?,?)",
-                       (user_id,email,payload.full_name.strip(),payload.role,hash_password(payload.password),utcnow().isoformat()))
+            db.execute("INSERT INTO users(id,email,full_name,role,password_hash,approved,created_at) VALUES(?,?,?,?,?,?,?)",
+                       (user_id,email,payload.full_name.strip(),payload.role,hash_password(payload.password),
+                        0 if payload.role=="recruiter" else 1,utcnow().isoformat()))
             row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
     except sqlite3.IntegrityError as exc:
         raise HTTPException(409, "An account with this email already exists") from exc
@@ -2024,8 +2084,9 @@ def upsert_google_user(sub: str, email: str, full_name: str, role: str) -> sqlit
             return db.execute("SELECT * FROM users WHERE id=?", (by_email["id"],)).fetchone()
         user_id = str(uuid.uuid4())
         db.execute(
-            "INSERT INTO users(id,email,full_name,role,password_hash,auth_provider,google_sub,created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (user_id, clean_email, display_name, safe_role, "", "google", clean_sub, utcnow().isoformat()),
+            "INSERT INTO users(id,email,full_name,role,password_hash,auth_provider,google_sub,approved,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (user_id, clean_email, display_name, safe_role, "", "google", clean_sub,
+             0 if safe_role == "recruiter" else 1, utcnow().isoformat()),
         )
         return db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
 
@@ -2553,7 +2614,7 @@ def compute_template_skill_fit(
     req_skills = list(item.get("required_skills") or [])
     pref_skills = list(item.get("preferred_skills") or [])
     all_skills = list(dict.fromkeys([*req_skills, *pref_skills]))
-    norm_resume = {canonical_skill(s).casefold() for s in resume_skills}
+    norm_resume, _implied_by = expand_skills(resume_skills)
 
     matched_req = [canonical_skill(s) for s in req_skills if canonical_skill(s).casefold() in norm_resume]
     matched_pref = [canonical_skill(s) for s in pref_skills if canonical_skill(s).casefold() in norm_resume]
@@ -2789,6 +2850,8 @@ def my_applications(user: dict = Depends(current_user)):
     with connect() as db:
         if user["role"]=="candidate":
             rows=db.execute("SELECT a.*,j.title,j.company,j.location,j.apply_url,j.source FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.candidate_id=? ORDER BY a.created_at DESC",(user["id"],)).fetchall()
+        elif user["role"]=="recruiter" and not user.get("approved", True):
+            rows=[]  # pending recruiters see no applicant data until an admin approves them
         elif user["role"]=="recruiter":
             rows=db.execute("SELECT a.*,j.title,j.company,j.source,u.full_name candidate_name,u.email candidate_email FROM applications a JOIN jobs j ON j.id=a.job_id JOIN users u ON u.id=a.candidate_id WHERE j.owner_id=? ORDER BY a.created_at DESC",(user["id"],)).fetchall()
         else:
@@ -2831,6 +2894,7 @@ def recruiter_application_access(db: sqlite3.Connection, application_id: str, us
     row=db.execute("SELECT a.id,a.candidate_id,j.owner_id FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.id=?",(application_id,)).fetchone()
     if not row: raise HTTPException(404,"Application not found")
     if user["role"]=="admin": return row
+    if user["role"]=="recruiter" and not user.get("approved", True): raise HTTPException(403,RECRUITER_PENDING_MESSAGE)
     if user["role"]=="recruiter" and row["owner_id"]==user["id"]: return row
     if allow_candidate and user["role"]=="candidate" and row["candidate_id"]==user["id"]: return row
     raise HTTPException(403,"You cannot view this application")
@@ -2891,6 +2955,7 @@ def admin_metrics(user: dict = Depends(require_roles("admin"))):
                 "users_active":db.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0],
                 "candidates":db.execute("SELECT COUNT(*) FROM users WHERE role='candidate'").fetchone()[0],
                 "recruiters":db.execute("SELECT COUNT(*) FROM users WHERE role='recruiter'").fetchone()[0],
+                "recruiters_pending":db.execute("SELECT COUNT(*) FROM users WHERE role='recruiter' AND approved=0").fetchone()[0],
                 "admins":db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0],
                 "jobs_total":db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
                 "jobs_active":db.execute("SELECT COUNT(*) FROM jobs WHERE active=1").fetchone()[0],
@@ -2911,8 +2976,25 @@ def admin_metrics(user: dict = Depends(require_roles("admin"))):
 @app.get("/api/admin/users")
 def admin_users(limit: int = Query(200, ge=1, le=500), user: dict = Depends(require_roles("admin"))):
     with connect() as db:
-        rows=db.execute("SELECT id,email,full_name,role,active,created_at FROM users ORDER BY created_at DESC LIMIT ?",(limit,)).fetchall()
-    return [{**dict(row),"active":bool(row["active"])} for row in rows]
+        rows=db.execute("SELECT id,email,full_name,role,active,approved,created_at FROM users ORDER BY (CASE WHEN role='recruiter' AND approved=0 THEN 0 ELSE 1 END), created_at DESC LIMIT ?",(limit,)).fetchall()
+    return [{**dict(row),"active":bool(row["active"]),"approved":bool(row["approved"])} for row in rows]
+
+
+@app.patch("/api/admin/users/{user_id}/approval")
+def set_recruiter_approval(user_id: str, payload: AdminRecruiterApprovalInput,
+                           user: dict = Depends(require_roles("admin"))):
+    """Approve a recruiter, or revoke approval and take their open listings offline."""
+    with connect() as db:
+        target=db.execute("SELECT id,role FROM users WHERE id=?",(user_id,)).fetchone()
+        if not target:
+            raise HTTPException(404,"User not found")
+        if target["role"]!="recruiter":
+            raise HTTPException(400,"Only recruiter accounts need approval")
+        db.execute("UPDATE users SET approved=? WHERE id=?",(int(payload.approved),user_id))
+        if not payload.approved:
+            db.execute("UPDATE jobs SET active=0 WHERE owner_id=? AND active=1",(user_id,))
+    return {"id":user_id,"approved":payload.approved,
+            "message":"Recruiter approved." if payload.approved else "Recruiter approval revoked and their listings closed."}
 
 
 @app.patch("/api/admin/users/{user_id}")

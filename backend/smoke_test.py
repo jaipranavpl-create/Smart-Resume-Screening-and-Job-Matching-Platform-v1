@@ -127,6 +127,8 @@ def main():
     candidate = request("/auth/register", "POST", {"email":candidate_email,"password":"Candidate-Strong-123!","full_name":"Alex Candidate","role":"candidate"}, expected=201)
     recruiter = request("/auth/register", "POST", {"email":recruiter_email,"password":"Recruiter-Strong-123!","full_name":"Riley Recruiter","role":"recruiter"}, expected=201)
     ct, rt = candidate["access_token"], recruiter["access_token"]
+    assert recruiter["user"]["approved"] is False
+    request(f"/admin/users/{recruiter['user']['id']}/approval", "PATCH", {"approved":True}, token=admin_token)
     login_req = urllib.request.Request(BASE + "/auth/login", data=json.dumps({"email":candidate_email,"password":"Candidate-Strong-123!"}).encode(), headers={"Content-Type":"application/json"}, method="POST")
     with urllib.request.urlopen(login_req, timeout=30) as login_response:
         set_cookie = login_response.headers.get("Set-Cookie", "")
@@ -224,12 +226,27 @@ def main():
     assert exp_parsed["years"] == 1.0 and exp_parsed["seniority_level"] == "Entry"
     senior_fit = evaluate_private_seniority(1.0, {"title": "Managing Director", "experience_level": "MD / CEO"})
     assert senior_fit["suitable"] is False and senior_fit["status"] == "needs_more_experience"
-    gov_ok = evaluate_government_eligibility("Graduate", {"minimum_qualification": "Graduate", "verified": True})
-    assert gov_ok["label"] == "Eligible"
-    gov_unverified = evaluate_government_eligibility("Graduate", {"minimum_qualification": "Graduate", "verified": False})
-    assert gov_unverified["label"] == "Check official notice"
+    # "Eligible" requires every recorded check to pass, so the notice must carry qualification,
+    # age limits with a cut-off date, and categories. Assert on status; labels are display text.
+    gov_notice = {"minimum_qualification": "Graduate", "verified": True, "min_age": 21, "max_age": 30,
+                  "age_cutoff_date": "2026-08-01", "eligible_categories": ["General", "OBC"],
+                  "category_age_relaxations": {"OBC": 3}}
+    gov_ok = evaluate_government_eligibility("Graduate", gov_notice, candidate_age=25,
+                                             candidate_category="General", candidate_age_as_of_date="2026-08-01")
+    assert gov_ok["status"] == "eligible", gov_ok
+    gov_relaxed = evaluate_government_eligibility("Graduate", gov_notice, candidate_age=32,
+                                                  candidate_category="OBC", candidate_age_as_of_date="2026-08-01")
+    assert gov_relaxed["status"] == "eligible", gov_relaxed  # 30 + 3-year OBC relaxation
+    gov_too_old = evaluate_government_eligibility("Graduate", gov_notice, candidate_age=32,
+                                                  candidate_category="General", candidate_age_as_of_date="2026-08-01")
+    assert gov_too_old["status"] == "not_eligible" and gov_too_old["checks"]["age"]["status"] == "not_eligible"
+    gov_partial = evaluate_government_eligibility("Graduate", {"minimum_qualification": "Graduate", "verified": True})
+    assert gov_partial["status"] == "check_notice" and gov_partial["checks"]["qualification"]["status"] == "pass"
+    gov_unverified = evaluate_government_eligibility("Graduate", {**gov_notice, "verified": False}, candidate_age=25,
+                                                     candidate_category="General", candidate_age_as_of_date="2026-08-01")
+    assert gov_unverified["status"] == "check_notice" and "not been verified" in gov_unverified["reason"]
     gov_below = evaluate_government_eligibility("10th / SSLC", {"minimum_qualification": "Graduate", "verified": True})
-    assert gov_below["label"] == "Not eligible"
+    assert gov_below["status"] == "not_eligible"
     request(f"/admin/jobs/{created_job}","PATCH",{"active":True},token=admin_token)
     md_job = request("/jobs", "POST", {"title": "Managing Director (Analytics)", "company": "Smoke Exec Co", "experience_level": "MD / CEO", "skills": ["Python", "SQL", "Data Analysis"]}, token=rt, expected=201)
     extra_created_jobs.append(md_job["id"])
@@ -241,11 +258,11 @@ def main():
     assert matched_lists["govt_section_notice"] == "A match score is not proof of eligibility. The official notification decides the rules."
     md_entry = next((j for j in matched_lists["private_jobs"] if j["id"] == md_job["id"]), None)
     assert md_entry is not None and md_entry["seniority"]["suitable"] is False
-    assert all(j["eligibility"]["label"] != "Eligible" for j in matched_lists["government_jobs"] if not j["verified"])
+    assert all(j["eligibility"]["status"] != "eligible" for j in matched_lists["government_jobs"] if not j["verified"])
     request("/profile", "PATCH", {"email": candidate_email, "full_name": "Alex Candidate", "skills": ["Python", "SQL", "Data Analysis", "Excel"], "experience": "1 year", "experience_years": 1.0, "qualification": "10th / SSLC"}, token=ct)
     matched_lists_sslc = request("/resumes/latest/matched-jobs?limit=60", token=ct)
     grad_govt = next((j for j in matched_lists_sslc["government_jobs"] if j["minimum_qualification"] == "Graduate"), None)
-    assert grad_govt is not None and grad_govt["eligibility"]["label"] == "Not eligible"
+    assert grad_govt is not None and grad_govt["eligibility"]["status"] == "not_eligible", grad_govt and grad_govt["eligibility"]
     assert request("/jobs",token=None)["total"]>=1
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
     request("/auth/me",token=ct,expected=401)

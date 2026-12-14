@@ -13,3 +13,4 @@ import './modern-workspace.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
 import './fresh-background.css';
+import './polish.css';

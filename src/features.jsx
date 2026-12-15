@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, FileDown, Monitor, Moon, Sun, X } from 'lucide-react';
+import { Bell, Check, ClipboardCheck, Copy, FileDown, ListChecks, Monitor, Moon, ScanSearch, Sun, WandSparkles, X } from 'lucide-react';
 import { api } from './api.js';
 
 /* ---------- Theme: light / dark / follow system ---------- */
@@ -227,5 +227,168 @@ export function SavePdfButton({ name }) {
     <button className="button button-outline" onClick={save}>
       <FileDown size={15} /> Save report as PDF
     </button>
+  );
+}
+
+/* ---------- Tailor my resume to one job ---------- */
+
+function CopyButton({ text }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1600); } catch { /* clipboard blocked */ }
+  };
+  return (
+    <button type="button" className="tailor-copy" onClick={copy} aria-label="Copy the suggested line">
+      {done ? <><ClipboardCheck size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
+    </button>
+  );
+}
+
+function RewriteList({ items }) {
+  return (
+    <ul className="tailor-rewrites">
+      {items.map((item) => (
+        <li key={item.original}>
+          <p className="tailor-before"><span>Now</span>{item.original}</p>
+          <p className="tailor-after"><span>Try</span>{item.rewrite}</p>
+          <div className="tailor-rewrite-foot"><small>{item.why}</small><CopyButton text={item.rewrite} /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Shows how to aim the candidate's latest resume at one job. `job` is a job object, or null to
+ * let the candidate paste any job ad. Every suggestion reuses facts already on the resume.
+ */
+export function TailorModal({ job, onClose }) {
+  const [draft, setDraft] = useState({ title: '', company: '', description: '' });
+  const [target, setTarget] = useState(job);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [needConsent, setNeedConsent] = useState(false);
+
+  const request = async (useAi, consent = false) => {
+    const body = target
+      ? { job_id: target.id || null, title: target.title || '', company: target.company || '',
+          description: (target.description || '').slice(0, 8000), skills: (target.skills || []).slice(0, 60) }
+      : { title: draft.title, company: draft.company, description: draft.description.slice(0, 8000), skills: [] };
+    setBusy(useAi ? 'ai' : 'analysis'); setError('');
+    try {
+      const data = await api('/resume/tailor', { method: 'POST', body: JSON.stringify({ ...body, use_ai: useAi, external_ai_consent: consent }) });
+      setResult((old) => (useAi && old ? { ...old, ...data } : data));
+      setNeedConsent(false);
+    } catch (err) {
+      if (/Confirm before sending/i.test(err.message)) setNeedConsent(true);
+      else setError(err.message || 'Could not analyse this job.');
+    } finally { setBusy(''); }
+  };
+
+  useEffect(() => { if (target) request(false); }, [target]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const submitPasted = (e) => {
+    e.preventDefault();
+    setTarget({ id: '', title: draft.title.trim(), company: draft.company.trim(), description: draft.description.trim(), skills: [] });
+  };
+
+  const r = result;
+  const gain = r && r.projected_score != null ? r.projected_score - r.score : 0;
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section className="modal tailor-modal" role="dialog" aria-modal="true" aria-labelledby="tailor-title">
+        <div className="modal-head">
+          <div>
+            <div className="section-kicker">Tailor my resume</div>
+            <h2 id="tailor-title">{target ? target.title || 'Pasted job' : 'Tailor to any job ad'}</h2>
+            {target?.company && <p className="tailor-company">{target.company}</p>}
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </div>
+
+        {!target && (
+          <form onSubmit={submitPasted}>
+            <p className="modal-copy">Paste a job ad from anywhere. Pathway compares it with your latest resume and shows what to change.</p>
+            <div className="form-row">
+              <label>Job title<input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={250} placeholder="Frontend Developer" /></label>
+              <label>Company (optional)<input value={draft.company} onChange={(e) => setDraft({ ...draft, company: e.target.value })} maxLength={200} /></label>
+            </div>
+            <label>Job description<textarea rows={8} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={8000} placeholder="Paste the responsibilities and requirements" /></label>
+            <button className="button button-dark modal-submit" disabled={!draft.title.trim() && draft.description.trim().length < 40}>Compare with my resume</button>
+          </form>
+        )}
+
+        {target && busy === 'analysis' && !r && <div className="local-review-loading" role="status"><span className="review-spinner" />Comparing your resume with this job…</div>}
+        {error && <p className="tailor-error" role="alert">{error}</p>}
+
+        {r && (
+          <div className="tailor-body">
+            <div className="tailor-score">
+              <div><strong>{r.score}%</strong><span>match now</span></div>
+              {gain > 0 && <div className="tailor-projected"><strong>up to {r.projected_score}%</strong><span>if you truly have the missing skills and add them</span></div>}
+            </div>
+
+            <h3><ListChecks size={16} /> What to change, in order</h3>
+            <ol className="tailor-steps">{r.checklist.map((step) => <li key={step}>{step}</li>)}</ol>
+
+            {r.name_explicitly.length > 0 && <>
+              <h3>Say these skills by name</h3>
+              <p className="tailor-note">Your resume shows them through related tools, but recruiters and screening software search for the exact word.</p>
+              <div className="skill-chips tailor-chips">{r.name_explicitly.map((s) => <span key={s.skill}><b>{s.skill}</b> shown by {s.via}</span>)}</div>
+            </>}
+
+            {r.quick_rewrites.length > 0 && <>
+              <h3>Ready-to-use edits</h3>
+              <RewriteList items={r.quick_rewrites} />
+            </>}
+
+            {r.weak_phrasing.filter((w) => !r.quick_rewrites.some((q) => q.original === w.line)).length > 0 && <>
+              <h3>Vague wording to reword</h3>
+              <ul className="tailor-missing">{r.weak_phrasing.filter((w) => !r.quick_rewrites.some((q) => q.original === w.line)).map((w) => (
+                <li key={w.line + w.phrase}><b>"{w.phrase}"</b><span>{w.reason} <em className="tailor-quote">{w.line}</em></span></li>
+              ))}</ul>
+            </>}
+
+            {r.missing_skills.length > 0 && <>
+              <h3>Skills this job lists that your resume doesn't</h3>
+              <p className="tailor-note">Only add one if you have really used it. Otherwise, here's how to build it.</p>
+              <ul className="tailor-missing">{r.missing_skills.map((s) => <li key={s.skill}><b>{s.skill}</b><span>{s.hint}</span></li>)}</ul>
+            </>}
+
+            {r.description_skills.length > 0 && <>
+              <h3>Also mentioned in the ad</h3>
+              <div className="skill-chips">{r.description_skills.map((s) => <span key={s}>{s}</span>)}</div>
+            </>}
+
+            {r.lead_with.length > 0 && <>
+              <h3><ScanSearch size={16} /> Put these lines near the top</h3>
+              <p className="tailor-note">The parts of your resume closest to this job, by meaning rather than exact words.</p>
+              <ul className="tailor-lead">{r.lead_with.map((l) => (
+                <li key={l.line}><span className="tailor-bar" title="Closeness to this job, compared with your closest line"><i style={{ width: `${Math.round(100 * l.relevance / Math.max(1, r.lead_with[0].relevance))}%` }} /></span>{l.line}</li>
+              ))}</ul>
+            </>}
+
+            <div className="tailor-ai">
+              <h3><WandSparkles size={16} /> AI rewrites</h3>
+              {r.ai_status === 'not_requested' && <p className="tailor-note">The AI model rewrites your most relevant lines for this job. Pathway removes any suggestion that adds a skill, number or duty that isn't already on your resume.</p>}
+              {r.rewrites.length > 0 && <RewriteList items={r.rewrites} />}
+              {r.ai_message && <p className="tailor-note">{r.ai_message}</p>}
+              {needConsent && <p className="tailor-note">This server uses NVIDIA hosted AI, so your resume text would leave this computer.</p>}
+              <button className="button button-outline" onClick={() => request(true, needConsent)} disabled={busy !== ''}>
+                {busy === 'ai' ? 'Writing suggestions…' : needConsent ? 'Send to NVIDIA AI and suggest rewrites' : r.ai_status === 'not_requested' ? 'Suggest rewrites with AI' : 'Try AI again'}
+              </button>
+              {r.rewrites.length > 0 && <p className="tailor-note">Read every line before you use it: it must still be true for you.</p>}
+            </div>
+            <p className="tailor-method">{r.explanation}</p>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

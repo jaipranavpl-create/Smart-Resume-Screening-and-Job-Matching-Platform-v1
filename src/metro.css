@@ -187,3 +187,49 @@ h1, h2, h3, .page-heading h1 { font-family: var(--font-display); letter-spacing:
   body.printing-report details > *:not(summary) { display: block; }
   body.printing-report a { color: inherit; text-decoration: none; }
 }
+
+/* ---------- Tailor my resume ---------- */
+.tailor-modal { width: min(100%, 680px); }
+.tailor-company { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.tailor-body h3 { display: flex; align-items: center; gap: 7px; font: 700 15px var(--font-display); color: var(--ink); margin: 22px 0 8px; }
+.tailor-note { font-size: 13.5px; color: var(--muted); line-height: 1.55; margin: 0 0 10px; }
+.tailor-error { color: var(--danger); font-size: 14px; }
+.tailor-score { display: flex; gap: 12px; flex-wrap: wrap; }
+.tailor-score > div { flex: 1 1 180px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.tailor-score strong { font: 700 26px var(--font-display); color: var(--ink); }
+.tailor-score span { font-size: 13px; color: var(--muted); }
+.tailor-projected { border-left: 4px solid var(--line-private) !important; }
+.tailor-steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.tailor-chips span b { color: var(--ink); margin-right: 3px; }
+.tailor-rewrites { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tailor-rewrites li { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tailor-rewrites p { margin: 0; padding: 9px 12px; font-size: 14px; line-height: 1.5; display: grid; grid-template-columns: 34px 1fr; gap: 8px; }
+.tailor-rewrites p span { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 2px; }
+.tailor-before { color: var(--muted); background: var(--surface-2); }
+.tailor-after { color: var(--ink); border-top: 1px solid var(--line); }
+.tailor-after span { color: var(--line-private) !important; }
+.tailor-rewrite-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 12px 9px 54px; }
+.tailor-rewrite-foot small { color: var(--muted); font-size: 12.5px; }
+.tailor-copy { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 4px 9px; font-size: 12.5px; cursor: pointer; flex: none; }
+.tailor-copy:hover { background: var(--surface-2); }
+.tailor-missing { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tailor-missing li { display: grid; grid-template-columns: minmax(90px, 140px) 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.tailor-missing li b { color: var(--ink); }
+.tailor-missing li span { color: var(--muted); }
+.tailor-lead { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.tailor-lead li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.tailor-bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.tailor-bar i { display: block; height: 100%; background: var(--line-private); }
+.tailor-ai { margin-top: 22px; padding-top: 4px; border-top: 1px solid var(--line); }
+.tailor-ai .button { margin-top: 4px; }
+.tailor-method { margin: 18px 0 0; font-size: 12.5px; color: var(--faint); line-height: 1.5; }
+.tailor-open { height: 34px; padding: 0 11px; font-size: 13px; gap: 6px; }
+.feed-card-bottom .tailor-open { margin-left: auto; }
+.jm-job-foot { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) {
+  .tailor-missing li { grid-template-columns: 1fr; gap: 2px; }
+  .tailor-lead li { grid-template-columns: 1fr; gap: 4px; }
+  .tailor-rewrite-foot { padding-left: 12px; }
+}
+@media print { .tailor-open { display: none !important; } }
+.tailor-quote { display: block; font-style: normal; color: var(--faint); margin-top: 3px; }

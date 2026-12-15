@@ -77,7 +77,7 @@ COMMON_MISSPELLINGS = {
 WEAK_PHRASES = (
     (r"\bworked on\b", "Built", "Weak opener: start with what you built or delivered."),
     (r"\bresponsible for\b", "Owned", "Weak opener: describe the result, not the duty."),
-    (r"\bhelped(?: with)?\b", "Contributed to", "Vague: say what you contributed and the outcome."),
+    (r"\bhelped(?: with)?\b", "Supported", "Vague: say what you did yourself and the outcome."),
     (r"\b(?:was )?involved in\b", "Delivered", "Vague: say what you did and the outcome."),
     (r"\bassisted(?: with| in)?\b", "Supported", "Vague: say what you supported and the result."),
     (r"\bduties included\b", "Delivered", "Duty list: lead with achievements instead."),
@@ -95,7 +95,9 @@ def weak_phrasing(text: str) -> list[dict[str, str]]:
             if original.casefold() in seen:
                 continue
             seen.add(original.casefold())
-            better = fix if not original[:1].isupper() or fix.startswith("the ") else fix[:1].upper() + fix[1:]
+            # Match the original's case so a mid-sentence fix stays lowercase.
+            first = fix[:1].upper() if original[:1].isupper() else fix[:1].lower()
+            better = fix if fix.startswith("the ") else first + fix[1:]
             found.append({"mistake": original, "fix": better, "reason": reason})
     return found[:8]
 
@@ -247,6 +249,46 @@ def resume_review(text: str, *, skills: list[str], target_title: str = "", targe
     ], max_tokens=1800, temperature=0.2)
     return _normalize_llm_review(_json_from_response(response), resume_text=text,
                                  target_keywords=target_keywords)
+
+
+@lru_cache(maxsize=1)
+def tailor_resume_system_prompt() -> str:
+    return (Path(__file__).resolve().parent / "prompts" / "tailor_resume.txt").read_text(encoding="utf-8")
+
+
+def tailor_rewrites(lines: list[str], *, job_title: str, job_description: str, job_skills: list[str],
+                    resume_skills: list[str]) -> list[dict[str, Any]]:
+    """Ask the model to rewrite resume lines for one job. Returns raw {index, rewrite, why} items;
+    the caller must still check them against the resume, because small models invent facts."""
+    context = {"job_title": job_title[:250], "job_description": job_description[:3000],
+               "job_skills": job_skills[:40], "resume_skills": resume_skills[:60],
+               "lines": [line[:400] for line in lines[:6]]}
+    if AI_PROVIDER == "ollama":
+        payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
+            payload={"model": OLLAMA_MODEL, "system": tailor_resume_system_prompt(),
+                     "prompt": json.dumps(context, ensure_ascii=False), "stream": False, "format": "json",
+                     "options": {"temperature": 0.2, "num_predict": 700}})
+        response = payload.get("response")
+        if not isinstance(response, str):
+            raise ValueError("Ollama returned no rewrites")
+        value = json.loads(response)
+    else:
+        value = _json_from_response(_nvidia_chat([
+            {"role": "system", "content": tailor_resume_system_prompt()},
+            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+        ], max_tokens=700, temperature=0.2))
+    items = value.get("rewrites") if isinstance(value, dict) else None
+    if not isinstance(items, list):
+        raise ValueError("AI returned no rewrites list")
+    clean = []
+    for item in items[:6]:
+        if not isinstance(item, dict):
+            continue
+        index, rewrite = item.get("index"), item.get("rewrite")
+        if isinstance(index, int) and 0 <= index < len(context["lines"]) and isinstance(rewrite, str) and rewrite.strip():
+            why = item.get("why") if isinstance(item.get("why"), str) else ""
+            clean.append({"index": index, "rewrite": rewrite.strip()[:400], "why": why.strip()[:160]})
+    return clean
 
 
 def _request_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,

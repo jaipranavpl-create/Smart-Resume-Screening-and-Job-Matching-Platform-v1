@@ -807,6 +807,17 @@ class ResumeReviewInput(BaseModel):
     target_job_id: str | None = Field(default=None, max_length=200)
 
 
+class TailorInput(BaseModel):
+    # Either a Pathway job id, or a job typed or pasted by the candidate (title/description/skills).
+    job_id: str | None = Field(default=None, max_length=200)
+    title: str = Field(default="", max_length=250)
+    company: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=8000)
+    skills: list[str] = Field(default_factory=list, max_length=60)
+    use_ai: bool = False
+    external_ai_consent: bool = False
+
+
 class AssistantHistoryMessage(BaseModel):
     role: str = Field(pattern="^(user|assistant)$")
     content: str = Field(min_length=1, max_length=2000)
@@ -2826,6 +2837,203 @@ def match_job(job_id: str, user: dict = Depends(require_roles("candidate"))):
     else:
         result["seniority"]=evaluate_private_seniority(cand_years, job)
     result.update({"job_id":job_id,"resume_id":resume["id"]})
+    return result
+
+
+def resume_lines(text: str) -> list[str]:
+    """Split resume text into bullet-sized lines worth tailoring (skips headings and contact rows)."""
+    pieces = re.split(r"[\r\n]+|\s[•▪●◦·]\s|(?<=[.!?])\s+(?=[A-Z])", text or "")
+    lines, seen = [], set()
+    for piece in pieces:
+        line = re.sub(r"^[\s\-*•▪●◦·]+", "", piece).strip()
+        words = len(line.split())
+        if words < 6 or words > 60 or "@" in line or line.casefold() in seen:
+            continue
+        if re.match(r"^(skills|tools|technologies|languages)\s*:", line, re.I):
+            continue  # skill lists are handled by the keyword steps, not rewritten
+        seen.add(line.casefold())
+        lines.append(line)
+    return lines[:80]
+
+
+TAILOR_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+TAILOR_SAFE_SWAPS = {"worked on"}
+
+
+def check_tailored_rewrite(original: str, rewrite: str, resume_text: str, resume_skills: list[str],
+                           job_text: str = "") -> str:
+    """Return why an AI rewrite must be rejected, or "" when it only uses facts from the resume.
+    Fact checks run first, so a one-word fabrication is reported as such, not as "no real change"."""
+    # A rewrite may name only skills from its own line, or what those imply (Django -> Python).
+    # Borrowing skills from elsewhere on the resume misattributes work, so it is rejected too.
+    allowed, _ = expand_skills(extract_skills(original))
+    on_resume, _ = expand_skills(resume_skills)
+    invented = [s for s in extract_skills(rewrite) if canonical_skill(s).casefold() not in allowed]
+    if invented:
+        elsewhere = all(canonical_skill(s).casefold() in on_resume for s in invented)
+        return ("moves skills from another line: " if elsewhere else "adds skills not on the resume: ") + ", ".join(invented)
+    words = lambda value: {w for w in re.findall(r"[a-z][a-z0-9+#-]{3,}", value.casefold())}
+    kept = words(original) & words(rewrite)
+    if len(kept) < 0.4 * max(1, len(words(original))):
+        return "drops most of the original line"
+    # Small models paste duties from the job ad into the resume ("sourced candidates on LinkedIn").
+    implied_words = words(" ".join(allowed))  # naming Python for a Django line is allowed
+    copied = sorted((words(rewrite) - words(resume_text) - implied_words) & words(job_text))
+    if copied:
+        return "copies claims from the job ad: " + ", ".join(copied[:5])
+    known_numbers = set(TAILOR_NUMBER.findall(resume_text))
+    without_placeholders = re.sub(r"\[[^\]]{0,24}\]", "", rewrite)
+    new_numbers = [n for n in TAILOR_NUMBER.findall(without_placeholders) if n not in known_numbers]
+    if new_numbers:
+        return "adds numbers not on the resume: " + ", ".join(new_numbers)
+    if not llm._meaningfully_different(original, rewrite):
+        return "no real change"
+    return ""
+
+
+def tailor_resume_analysis(resume_text: str, resume_skills: list[str], job: dict[str, Any]) -> dict[str, Any]:
+    """Explain, step by step, how to aim this resume at one job without inventing anything."""
+    job_text = f"{job.get('title','')}\n{job.get('description','')}\n{' '.join(job.get('skills', []))}"
+    match = compute_match(resume_text, resume_skills, job)
+    semantic = match["semantic_similarity"] / 100 if match["semantic_similarity"] is not None else None
+
+    # 1. Skills the resume only shows indirectly: a Django developer who never writes "Python".
+    name_explicitly = [{"skill": skill, "via": via} for skill, via in match["implied_skills"].items()]
+    # 2. Listed skills that are missing, and what the score would be if the candidate truly has them.
+    missing = [{"skill": canonical_skill(s), "hint": skill_learn_hint(s)} for s in match["missing_skills"]]
+    projected = None
+    if missing:
+        projected = compute_match(resume_text, [*resume_skills, *match["missing_skills"]], job,
+                                  precomputed_semantic=semantic, use_precomputed=True)["score"]
+    # 3. Skills the ad mentions in its text but not in its skill list.
+    have, _ = expand_skills(resume_skills)
+    listed = {canonical_skill(s).casefold() for s in job.get("skills", [])}
+    from_description = [s for s in extract_skills(f"{job.get('title','')} {job.get('description','')}")
+                        if s.casefold() not in listed and s.casefold() not in have][:8]
+    # 4. The resume lines closest to the job, which belong near the top.
+    lines = resume_lines(resume_text)
+    if lines:
+        sims = batch_semantic_similarities(job_text, lines)
+        if any(value is None for value in sims):
+            sims = [tfidf_cosine_similarity(job_text, line) or 0.0 for line in lines]
+    else:
+        sims = []
+    ranked = sorted(zip(lines, sims), key=lambda pair: -pair[1])
+    lead_with = [{"line": line, "relevance": max(0, min(100, round(score * 100)))} for line, score in ranked[:3]]
+    weak = []
+    for line, _score in ranked[:6]:
+        for item in llm.weak_phrasing(line):
+            weak.append({"line": line, "phrase": item["mistake"], "fix": item["fix"], "reason": item["reason"]})
+    # Rewrites that need no AI and cannot add facts: name the implied skill next to the tool that
+    # proves it, and swap vague openers for stronger verbs.
+    quick_rewrites: dict[str, dict[str, Any]] = {}
+    for item in name_explicitly:
+        pattern = re.compile(r"(?<![\w.+#])" + re.escape(item["via"]) + r"(?![\w+#])", re.I)
+        for line, _score in ranked:
+            if pattern.search(line) and item["skill"].casefold() not in line.casefold():
+                current = quick_rewrites.get(line, {"original": line, "rewrite": line, "why": []})
+                current["rewrite"] = pattern.sub(lambda m: f"{item['skill']} ({m.group(0)})", current["rewrite"], count=1)
+                current["why"].append(f"names {item['skill']}, which this job lists")
+                quick_rewrites[line] = current
+                break
+    for item in weak:
+        # Only swaps that stay grammatical in any sentence ("Worked on X" -> "Built X"). "Helped the
+        # team move ..." -> "Supported the team move ..." does not, so those are listed for the
+        # candidate to reword instead.
+        if item["phrase"].casefold() not in TAILOR_SAFE_SWAPS:
+            continue
+        current = quick_rewrites.get(item["line"], {"original": item["line"], "rewrite": item["line"], "why": []})
+        current["rewrite"] = re.sub(re.escape(item["phrase"]), item["fix"], current["rewrite"], count=1)
+        current["why"].append(f"replaces the vague \"{item['phrase']}\"")
+        quick_rewrites[item["line"]] = current
+    sentence = lambda parts: (lambda s: s[:1].upper() + s[1:] + ".")("; ".join(parts))
+    quick = [{"original": r["original"], "rewrite": r["rewrite"],
+              "why": sentence(r["why"])} for r in quick_rewrites.values()
+             if r["rewrite"] != r["original"]][:4]
+    title = job.get("title") or "this role"
+    checklist = []
+    if name_explicitly:
+        checklist.append(f"Name {', '.join(i['skill'] for i in name_explicitly)} in your skills section. You show "
+                         f"{'it' if len(name_explicitly) == 1 else 'them'} through other tools, but screeners search for the exact word.")
+    if missing:
+        checklist.append(f"If you have used {', '.join(i['skill'] for i in missing[:4])}, add {'it' if len(missing) == 1 else 'them'} with a line "
+                         f"showing where. If not, don't add {'it' if len(missing) == 1 else 'them'}; the learning tips below show how to build {'it' if len(missing) == 1 else 'them'}.")
+    if lead_with:
+        checklist.append(f"Move your most relevant experience for {title} near the top (suggested lines below).")
+    if weak:
+        checklist.append("Replace vague openers such as \"" + weak[0]["phrase"] + "\" with what you built or achieved.")
+    if not job.get("skills"):
+        checklist.append("This job lists no skills, so match the wording of its description where it truthfully fits your work.")
+    if not checklist:
+        checklist.append(f"Your resume already covers what {title} asks for. Add measurable results to your top lines.")
+    return {"score": match["score"], "projected_score": projected, "method": match["method"],
+            "skill_overlap": match["skill_overlap"], "semantic_similarity": match["semantic_similarity"],
+            "matched_skills": match["matched_skills"], "name_explicitly": name_explicitly,
+            "missing_skills": missing, "description_skills": from_description, "lead_with": lead_with,
+            "weak_phrasing": weak[:4], "quick_rewrites": quick, "checklist": checklist, "explanation": match["explanation"],
+            "lines": [line for line, _ in ranked[:6]]}
+
+
+@app.post("/api/resume/tailor")
+def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
+    """Show how to aim the latest resume at one job; optional AI rewrites are fact-checked before return."""
+    with connect() as db:
+        resume = fetch_latest_resume(db, user["id"])
+        row = None
+        if payload.job_id:
+            row = db.execute("SELECT * FROM jobs WHERE id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)",
+                             (payload.job_id, utcnow().isoformat())).fetchone()
+    if row:
+        job = row_job(row)
+    else:
+        # Jobs on the Job matches page come from bundled listings, not the database, so the
+        # client sends them; candidates can also paste any job ad.
+        job = {"id": payload.job_id or "", "title": payload.title.strip(), "company": payload.company.strip(),
+               "description": payload.description.strip(),
+               "skills": list(dict.fromkeys(s.strip()[:80] for s in payload.skills if s.strip()))}
+        if not job["title"] and len(job["description"]) < 40:
+            raise HTTPException(422, "Give the job a title, or paste at least a few lines of its description")
+        if not job["skills"]:
+            job["skills"] = extract_skills(f"{job['title']} {job['description']}")
+    resume_text = resume["extracted_text"] or ""
+    skills = json.loads(resume["skills_json"] or "[]")
+    result = tailor_resume_analysis(resume_text, skills, job)
+    lines = result.pop("lines")
+    result.update({"job": {"id": job.get("id", ""), "title": job.get("title", ""), "company": job.get("company", "")},
+                   "rewrites": [], "rejected_rewrites": 0, "ai_status": "not_requested", "ai_message": ""})
+    if not payload.use_ai:
+        return result
+    if llm.requires_external_consent() and not payload.external_ai_consent:
+        raise HTTPException(428, "Confirm before sending resume text to NVIDIA hosted AI.")
+    if not lines:
+        result.update(ai_status="nothing_to_rewrite", ai_message="No experience lines were found to rewrite.")
+        return result
+    try:
+        proposals = llm.tailor_rewrites(lines, job_title=job.get("title", ""), job_description=job.get("description", ""),
+                                        job_skills=job.get("skills", []), resume_skills=skills)
+    except Exception as exc:
+        print(f"Tailor rewrites unavailable: {type(exc).__name__}")
+        result.update(ai_status="unavailable", ai_message=f"The AI model did not respond ({type(exc).__name__}). The steps above still apply.")
+        return result
+    kept, rejected, used = [], 0, set()
+    for item in proposals:
+        original = lines[item["index"]]
+        problem = check_tailored_rewrite(original, item["rewrite"], resume_text, skills,
+                                         f"{job.get('title','')} {job.get('description','')}")
+        if problem or original in used:
+            rejected += 1
+            continue
+        used.add(original)
+        # Small models describe their own edits unreliably ("Added Docker" when Docker was already
+        # there), so a placeholder gets a fixed instruction instead of the model's reason.
+        why = ("Replace the bracketed part with a true figure, or delete it." if re.search(r"\[[^\]]+\]", item["rewrite"])
+               else item["why"] or "Reworded for this job using only facts from your line.")
+        kept.append({"original": original, "rewrite": item["rewrite"], "why": why})
+    result.update(rewrites=kept[:3], rejected_rewrites=rejected, ai_status="ok",
+                  ai_message=(f"Pathway removed {rejected} AI suggestion{'s' if rejected != 1 else ''} that added facts "
+                              "not on your resume, moved facts between lines, or changed nothing." if rejected else ""))
+    if not kept:
+        result["ai_message"] = (result["ai_message"] + " " if result["ai_message"] else "") + "No safe rewrites this time; try again or edit the lines yourself."
     return result
 
 

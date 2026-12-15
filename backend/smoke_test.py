@@ -19,7 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.app.main import (LoginInput, compute_match, connect, evaluate_government_eligibility,
                               evaluate_private_seniority, extract_education_section, extract_experience,
-                              extract_skills, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
+                              extract_skills, check_tailored_rewrite, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
                               resume_score_components)
 from backend.app import llm
 
@@ -208,6 +208,20 @@ def main():
         assert review["review_source"] == "ollama", review
     match = request(f"/jobs/{created_job}/match", token=ct)
     assert match["score"] > 0 and "missing_skills" in match
+    tailored = request("/resume/tailor", "POST", {"job_id": created_job}, token=ct)
+    assert tailored["score"] == match["score"] and tailored["checklist"] and tailored["ai_status"] == "not_requested", tailored
+    pasted = request("/resume/tailor", "POST", {"title": "Django Developer", "description": "Build Django and PostgreSQL services for our clinic booking product."}, token=ct)
+    assert "Django" in [item["skill"] for item in pasted["missing_skills"]] and pasted["projected_score"] > pasted["score"], pasted
+    request("/resume/tailor", "POST", {"description": "too short"}, token=ct, expected=422)
+    request("/resume/tailor", "POST", {"job_id": created_job}, token=rt, expected=403)
+    # The fact-check that guards AI rewrites: nothing new may be added to a resume line.
+    line = "Built Django apps for an e-commerce startup."
+    assert check_tailored_rewrite(line, "Built Python (Django) apps for an e-commerce startup.", line, ["Django"], "Python developer") == ""
+    assert "not on the resume" in check_tailored_rewrite(line, "Built Django and React apps for an e-commerce startup.", line, ["Django"])
+    assert "numbers" in check_tailored_rewrite(line, "Built 12 Django apps for an e-commerce startup.", line, ["Django"])
+    assert check_tailored_rewrite(line, "Delivered [number] Django apps used by an e-commerce startup.", line, ["Django"]) == ""
+    assert check_tailored_rewrite(line, line, line, ["Django"]) == "no real change"
+    assert "job ad" in check_tailored_rewrite(line, "Built Django apps for an e-commerce startup and mentored interns.", line, ["Django"], "Mentored interns daily")
     application = request(f"/jobs/{created_job}/applications", "POST", {}, token=ct, expected=201)
     request(f"/jobs/{created_job}/applications", "POST", {}, token=ct, expected=409)
     ranked = request(f"/recruiter/jobs/{created_job}/applicants", token=rt)
@@ -267,7 +281,7 @@ def main():
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
     request("/auth/me",token=ct,expected=401)
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":True},token=admin_token)
-    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
+    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, tailor-resume (+ rewrite fact-check), two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
 
 
 try:

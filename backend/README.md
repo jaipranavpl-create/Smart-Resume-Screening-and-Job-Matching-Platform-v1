@@ -88,6 +88,20 @@ Candidates can use the AI Career Assistant page. `POST /api/assistant` uses the 
 
 The Career roadmap page requires an explicitly selected vacancy. `POST /api/roadmap` retrieves free learning resources from `backend/app/resources/learning_resources.json`, adds those resources and the selected role's skill gaps to the local Ollama prompt, and validates returned skill/resource IDs. If Ollama cannot respond, Pathway builds a simple weekly plan from the same local resources. Completed task checkboxes are saved in the browser profile's local storage.
 
+## Tailor my resume to a job
+
+Candidates open **Tailor resume** on a private-sector job (Job feed or Job matches), or **Tailor to any job ad** on Job matches to paste an ad from anywhere. `POST /api/resume/tailor` compares the latest resume with that job and returns, without any AI call: the match now and the match if the missing skills were added, skills the resume shows only indirectly (Django proves Python) to name explicitly, missing skills with learning tips, the resume lines closest to the job by Sentence-BERT, vague wording, and edits that cannot add facts (`Built Django apps` -> `Built Python (Django) apps`).
+
+With `use_ai: true` the model also rewrites the most relevant lines (`app/prompts/tailor_resume.txt`). Small local models invent facts readily, so every rewrite is checked by `check_tailored_rewrite` and dropped if it names a skill that is not in its own line (or implied by it), adds a number that is not on the resume (placeholders such as `[X%]` are allowed), copies words from the job ad that are not on the resume, drops most of the original line, or changes nothing. In testing with `qwen2.5:1.5b`, most raw rewrites failed this check; the response reports how many were removed.
+
+## Matching evaluation
+
+```powershell
+.\.venv\Scripts\python.exe backend\evaluate_matching.py
+```
+
+Ranks all 14 jobs for each of 26 fictional, hand-labelled resumes in `evaluation_data/match_benchmark.json` and writes `MATCHING_EVALUATION.md`: Top-1 hit, Recall@3, nDCG@3, MRR and pairwise AUC for TF-IDF, skill overlap with and without skill implication, Sentence-BERT alone, and both production scorers; bootstrap confidence intervals; a sweep of the skill/semantic weighting with a leave-one-out check; and the top 3 jobs per resume. It uses a temporary database and runs offline in about 20 seconds once the model is cached.
+
 ## Data and files
 
 SQLite and uploaded resume files live under `backend/data` by default and are ignored by version control. Move to PostgreSQL and private object storage for multi-user hosting. Scanned image PDFs are rejected with an OCR explanation; only text-based PDF/DOCX/TXT is parsed in this iteration.

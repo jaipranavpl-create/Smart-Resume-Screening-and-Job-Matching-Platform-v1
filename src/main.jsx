@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { applyStoredTheme } from './features.jsx';
 import '@fontsource-variable/overpass';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
 import './theme.css';
 import './styles.css';
 import './extra.css';
@@ -19,3 +23,4 @@ createRoot(document.getElementById('root')).render(<React.StrictMode><App /></Re
 import './fresh-background.css';
 import './polish.css';
 import './metro.css';
+import './pro.css';

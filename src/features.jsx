@@ -392,3 +392,98 @@ export function TailorModal({ job, onClose }) {
     </div>
   );
 }
+
+/* ---------- Live job feed status ---------- */
+
+function timeAgo(iso, now = Date.now()) {
+  if (!iso) return '';
+  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  if (seconds < 45) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
+}
+
+const LIVE_POLL_MS = 60 * 1000;
+
+// Polls the cheap /jobs/live endpoint so the feed knows when the background sync has
+// added listings. New jobs are offered with a button instead of reshuffling the list
+// under the reader, except when the feed is empty.
+export function LiveStatus({ onRefresh, hasJobs, pulse }) {
+  const [status, setStatus] = useState(null);
+  const [since, setSince] = useState('');
+  const [now, setNow] = useState(Date.now());
+  const [loading, setLoading] = useState(false);
+  const sinceRef = useRef('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const query = sinceRef.current ? `?since=${encodeURIComponent(sinceRef.current)}` : '';
+        const result = await api(`/jobs/live${query}`);
+        if (cancelled) return;
+        if (!sinceRef.current) { sinceRef.current = result.server_time; setSince(result.server_time); }
+        setStatus(result);
+        setNow(Date.now());
+      } catch { /* offline: keep the last known status */ }
+    };
+    poll();
+    const timer = setInterval(poll, LIVE_POLL_MS);
+    const onVisible = () => { if (!document.hidden) poll(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
+  }, [pulse]);
+
+  const showNew = async () => {
+    if (!status) return;
+    setLoading(true);
+    try {
+      await onRefresh();
+      sinceRef.current = status.server_time;
+      setSince(status.server_time);
+      setStatus(s => s && { ...s, new_since: 0 });
+    } finally { setLoading(false); }
+  };
+
+  const newCount = status?.new_since || 0;
+  useEffect(() => { if (newCount > 0 && !hasJobs) showNew(); }, [newCount, hasJobs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!status) return null;
+  const boards = status.sources.filter(s => s.active_jobs > 0 || s.synced_at);
+  const failing = status.sources.filter(s => s.last_error);
+  const label = status.running ? 'Checking job boards…'
+    : status.last_synced_at ? `Updated ${timeAgo(status.last_synced_at, now)} from ${boards.length} job board${boards.length === 1 ? '' : 's'}`
+    : status.auto_sync ? 'Fetching the first listings…' : 'Live boards not fetched yet';
+
+  return (
+    <div className="live-status" data-since={since}>
+      <span className={`live-dot ${status.auto_sync ? 'on' : 'off'} ${status.running ? 'busy' : ''}`} aria-hidden="true" />
+      <strong>{status.auto_sync ? 'Live' : 'Manual'}</strong>
+      <span className="live-label">{label}</span>
+      <details className="live-sources">
+        <summary>Sources</summary>
+        <div className="live-sources-pop">
+          <p>{status.auto_sync ? `Pathway checks these boards every ${status.refresh_minutes} minutes.` : 'Automatic refresh is off. Use Refresh live jobs to fetch listings.'}</p>
+          <ul>
+            {status.sources.map(s => (
+              <li key={s.id} className={s.last_error ? 'has-error' : ''}>
+                <span>{s.name}</span>
+                <span>{s.last_error ? 'Could not reach' : s.synced_at ? `${s.active_jobs.toLocaleString()} jobs · ${timeAgo(s.synced_at, now)}` : 'Waiting'}</span>
+              </li>
+            ))}
+          </ul>
+          {failing.length > 0 && <p className="live-error">Pathway will retry {failing.map(s => s.name).join(', ')} automatically.</p>}
+        </div>
+      </details>
+      {newCount > 0 && hasJobs && (
+        <button type="button" className="live-new" onClick={showNew} disabled={loading}>
+          {loading ? 'Loading…' : `Show ${newCount.toLocaleString()} new job${newCount === 1 ? '' : 's'}`}
+        </button>
+      )}
+    </div>
+  );
+}

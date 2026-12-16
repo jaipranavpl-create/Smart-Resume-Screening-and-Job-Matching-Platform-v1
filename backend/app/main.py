@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Any, Iterator
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
@@ -78,7 +78,20 @@ GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
 TOKEN_MINUTES = 60
 MAX_RESUME_BYTES = 5 * 1024 * 1024
-JOB_SYNC_SECONDS = 6 * 60 * 60
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    try:
+        return max(low, min(high, int(os.getenv(name, str(default)))))
+    except ValueError:
+        return default
+
+
+# Live job boards are re-fetched in the background every LIVE_JOBS_REFRESH_MINUTES.
+# A manual "Refresh live jobs" click skips any board fetched in the last few minutes,
+# so repeated clicks do not hammer the providers.
+LIVE_JOBS_AUTO_SYNC = os.getenv("LIVE_JOBS_AUTO_SYNC", "1").strip().lower() not in {"0", "false", "no", "off"}
+LIVE_JOBS_REFRESH_MINUTES = _env_int("LIVE_JOBS_REFRESH_MINUTES", 30, 10, 24 * 60)
+JOB_SYNC_SECONDS = LIVE_JOBS_REFRESH_MINUTES * 60
+MANUAL_SYNC_MIN_SECONDS = 5 * 60
 LOGIN_RATE_WINDOW_MINUTES = 15
 LOGIN_MAX_FAILURES_PER_IP = 30
 LOGIN_MAX_FAILURES_PER_ACCOUNT = 10
@@ -1839,6 +1852,200 @@ def sync_greenhouse(company: str, board_token: str) -> int:
     return count
 
 
+def fix_mojibake(value: str) -> str:
+    """Undo UTF-8 text that a provider decoded as Latin-1 (e.g. 'â\\x80\\x93' -> '–')."""
+    if not value or not re.search(r"[Â-ô][\u0080-¿‘-›€]", value):
+        return value
+    for codec in ("latin-1", "cp1252"):
+        try:
+            return value.encode(codec).decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+    return value
+
+
+def _as_list(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return [str(x).strip() for x in value if str(x).strip()]
+    if isinstance(value, str) and value.strip():
+        return [x.strip() for x in value.split(",") if x.strip()]
+    return []
+
+
+def _salary_range(low: Any, high: Any, currency: str = "USD", period: str = "year") -> str:
+    def number(value: Any) -> int:
+        try:
+            return int(float(value or 0))
+        except (TypeError, ValueError):
+            return 0
+    low_n, high_n = number(low), number(high)
+    if low_n <= 0 and high_n <= 0:
+        return ""
+    symbol = "$" if currency.upper() in {"", "USD"} else "€" if currency.upper() == "EUR" else "£" if currency.upper() == "GBP" else currency.upper() + " "
+    amounts = f"{symbol}{low_n:,}" + (f"–{symbol}{high_n:,}" if high_n > low_n else "")
+    return f"{amounts} a {period.lower().replace('yearly','year').replace('monthly','month').replace('hourly','hour')}"
+
+
+def parse_remoteok(payload: Any) -> list[dict[str, Any]]:
+    """Remote OK returns a list whose first element is its legal notice."""
+    jobs = []
+    for item in payload if isinstance(payload, list) else []:
+        if not isinstance(item, dict) or not item.get("id") or not (item.get("position") or item.get("title")):
+            continue
+        title = fix_mojibake(str(item.get("position") or item.get("title")))
+        description = html_text(fix_mojibake(str(item.get("description") or "")))
+        location = fix_mojibake(str(item.get("location") or "")).strip() or "Remote"
+        tags = _as_list(item.get("tags"))
+        jobs.append({
+            "source_id": str(item["id"]), "title": title, "company": fix_mojibake(str(item.get("company") or "Unknown")),
+            "location": location, "country": infer_country(location, remote_worldwide=location.lower() in {"remote", "worldwide", "anywhere"}),
+            "employment_type": "", "salary": _salary_range(item.get("salary_min"), item.get("salary_max")),
+            "description": description, "skills": extract_skills(" ".join([title, description, " ".join(tags)])),
+            # Remote OK's terms ask for a followed link back to its own listing page.
+            "apply_url": str(item.get("url") or item.get("apply_url") or ""),
+            "posted_at": normalize_provider_date(item.get("date") or item.get("epoch")),
+            "work_mode": "Remote", "experience_level": infer_experience(title, description), "expires_at": "",
+        })
+    return jobs
+
+
+JOBICY_LEVELS = {"entry-level": "Entry", "junior": "Entry", "midweight": "Mid-level", "senior": "Senior", "director": "Senior", "executive": "Senior"}
+
+
+def parse_jobicy(payload: Any) -> list[dict[str, Any]]:
+    jobs = []
+    items = payload.get("jobs", []) if isinstance(payload, dict) else []
+    for item in items:
+        if not isinstance(item, dict) or not item.get("id") or not item.get("jobTitle"):
+            continue
+        title = html.unescape(str(item["jobTitle"]))
+        description = html_text(str(item.get("jobDescription") or item.get("jobExcerpt") or ""))
+        geo = re.sub(r"\s*,\s*", ", ", str(item.get("jobGeo") or "")).strip()
+        location = "Remote (worldwide)" if geo.lower() in {"", "anywhere", "worldwide"} else f"Remote ({geo})"
+        level_text = str(item.get("jobLevel") or "").lower()
+        level = next((label for key, label in JOBICY_LEVELS.items() if key in level_text), "") or infer_experience(title, description)
+        posted = normalize_provider_date(item.get("pubDate"))
+        jobs.append({
+            "source_id": str(item["id"]), "title": title, "company": html.unescape(str(item.get("companyName") or "Unknown")),
+            "location": location, "country": infer_country(geo, remote_worldwide=location == "Remote (worldwide)"),
+            "employment_type": ", ".join(_as_list(item.get("jobType"))),
+            "salary": _salary_range(item.get("salaryMin"), item.get("salaryMax"), str(item.get("salaryCurrency") or "USD"), str(item.get("salaryPeriod") or "year")),
+            "description": description,
+            "skills": extract_skills(" ".join([title, description, " ".join(_as_list(item.get("jobIndustry")))])),
+            "apply_url": str(item.get("url") or ""), "posted_at": posted, "work_mode": "Remote",
+            "experience_level": level, "expires_at": expiration_from(posted, str(item.get("expiryDate") or "")),
+        })
+    return jobs
+
+
+def store_feed(source: str, credit: str, jobs: list[dict[str, Any]], complete: bool = True) -> int:
+    """Upsert a provider's current listings and retire the ones it no longer returns."""
+    count = 0
+    with connect() as db:
+        seen = [job["source_id"] for job in jobs]
+        for job in jobs:
+            if store_provider_job(db, source, job["source_id"], job["title"][:300], job["company"][:200], job["location"][:200],
+                                  job["country"], job["employment_type"][:120], job["salary"][:120], job["description"][:20000],
+                                  job["skills"][:40], job["apply_url"], job["posted_at"], credit, job["work_mode"],
+                                  job["experience_level"], False, job["expires_at"] or expiration_from(job["posted_at"])):
+                count += 1
+        if complete and seen:
+            marks = ",".join("?" * len(seen))
+            db.execute(f"UPDATE jobs SET active=0 WHERE source=? AND active=1 AND source_id NOT IN ({marks})", (source, *seen))
+        db.execute("INSERT INTO source_sync(source,synced_at,jobs_seen,last_error) VALUES(?,?,?, '') ON CONFLICT(source) DO UPDATE SET synced_at=excluded.synced_at,jobs_seen=excluded.jobs_seen,last_error=''", (source, utcnow().isoformat(), len(jobs)))
+    return count
+
+
+def sync_remoteok() -> int:
+    return store_feed("remoteok", "Remote OK (remoteok.com)", parse_remoteok(fetch_json("https://remoteok.com/api")))
+
+
+def sync_jobicy() -> int:
+    return store_feed("jobicy", "Jobicy (jobicy.com)", parse_jobicy(fetch_json("https://jobicy.com/api/jobs?count=100")))
+
+
+def live_providers() -> list[dict[str, Any]]:
+    """Every public job board Pathway refreshes, in the order they are fetched."""
+    providers = [
+        {"id": "arbeitnow", "name": "Arbeitnow", "coverage": "Europe-focused, includes remote positions", "run": sync_arbeitnow},
+        {"id": "arbeitnow_uk", "name": "Arbeitnow UK", "coverage": "United Kingdom",
+         "run": lambda: sync_arbeitnow("https://www.arbeitnow.co.uk/api/job-board-api", "arbeitnow_uk")},
+        {"id": "remoteok", "name": "Remote OK", "coverage": "Remote roles worldwide, mostly tech", "run": sync_remoteok},
+        {"id": "jobicy", "name": "Jobicy", "coverage": "Remote roles worldwide, all fields", "run": sync_jobicy},
+    ]
+    providers.extend({"id": f"greenhouse:{token}", "name": f"{company} (Greenhouse)", "coverage": "Public vacancies on this configured employer board",
+                      "run": lambda company=company, token=token: sync_greenhouse(company, token)} for company, token in greenhouse_boards())
+    return providers
+
+
+_live_sync_lock = Lock()
+_live_stop = Event()
+_live_state: dict[str, Any] = {"running": False, "last_run_at": "", "last_new_jobs": 0, "failed_at": {}}
+LIVE_RETRY_AFTER_ERROR_SECONDS = 10 * 60
+
+
+def run_live_sync(min_age_seconds: int) -> list[dict[str, Any]]:
+    """Fetch every board not refreshed in the last min_age_seconds. Only one run at a time."""
+    if not _live_sync_lock.acquire(blocking=False):
+        return [{"source": "all", "status": "busy", "jobs": 0}]
+    results: list[dict[str, Any]] = []
+    started = utcnow()
+    _live_state["running"] = True
+    try:
+        with connect() as db:
+            synced = {r["source"]: r["synced_at"] for r in db.execute("SELECT source,synced_at FROM source_sync").fetchall()}
+        for provider in live_providers():
+            name = provider["id"]
+            last = synced.get(name)
+            if last and (started - datetime.fromisoformat(last)).total_seconds() < min_age_seconds:
+                results.append({"source": name, "status": "cached", "jobs": 0, "synced_at": last}); continue
+            failed = _live_state["failed_at"].get(name)
+            if failed and (started - failed).total_seconds() < min(min_age_seconds, LIVE_RETRY_AFTER_ERROR_SECONDS):
+                results.append({"source": name, "status": "error", "message": "Waiting before retrying this board", "jobs": 0}); continue
+            try:
+                count = provider["run"]()
+                _live_state["failed_at"].pop(name, None)
+                results.append({"source": name, "status": "ok", "jobs": count})
+            except Exception as exc:  # a broken provider must not stop the others or kill the scheduler
+                _live_state["failed_at"][name] = utcnow()
+                with connect() as db:
+                    db.execute("INSERT INTO source_sync(source,synced_at,jobs_seen,last_error) VALUES(?,?,0,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error",
+                               (name, "1970-01-01T00:00:00+00:00", str(exc)[:400]))
+                results.append({"source": name, "status": "error", "message": str(exc)[:200], "jobs": 0})
+        if any(r["status"] == "ok" for r in results):
+            with connect() as db:
+                _live_state["last_new_jobs"] = db.execute("SELECT COUNT(*) FROM jobs WHERE created_at>=?", (started.isoformat(),)).fetchone()[0]
+            _live_state["last_run_at"] = utcnow().isoformat()
+    finally:
+        _live_state["running"] = False
+        _live_sync_lock.release()
+    return results
+
+
+def next_live_sync_at() -> str:
+    if not LIVE_JOBS_AUTO_SYNC:
+        return ""
+    with connect() as db:
+        synced = {r["source"]: r["synced_at"] for r in db.execute("SELECT source,synced_at FROM source_sync").fetchall()}
+    due = []
+    for provider in live_providers():
+        last = synced.get(provider["id"])
+        due.append(datetime.fromisoformat(last) + timedelta(seconds=JOB_SYNC_SECONDS) if last else utcnow())
+    return max(min(due), utcnow()).isoformat() if due else ""
+
+
+def _live_sync_loop() -> None:
+    if _live_stop.wait(3):  # let the API finish starting first
+        return
+    while True:
+        try:
+            run_live_sync(JOB_SYNC_SECONDS)
+        except Exception as exc:  # keep the scheduler alive whatever happens
+            print(f"[live jobs] sync failed: {exc}")
+        if _live_stop.wait(60):
+            return
+
+
 initialize_db()
 app = FastAPI(title="Pathway Resume & Job Matching API", version="1.0.0", description="Secure accounts, job aggregation, resume screening, and recruiter application workflows.")
 origins = [x.strip().rstrip("/") for x in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if x.strip()]
@@ -1851,8 +2058,16 @@ def initialize_nlp_models() -> None:
     llm.load_language_tool()
 
 
+@app.on_event("startup")
+def start_live_job_sync() -> None:
+    if LIVE_JOBS_AUTO_SYNC:
+        _live_stop.clear()
+        Thread(target=_live_sync_loop, name="pathway-live-jobs", daemon=True).start()
+
+
 @app.on_event("shutdown")
 def close_local_language_tool() -> None:
+    _live_stop.set()
     llm.close_language_tool()
 
 
@@ -2262,34 +2477,47 @@ def get_seniority_config():
 @app.get("/api/jobs/sources")
 def list_sources():
     with connect() as db:
-        syncs = {r["source"]:dict(r) for r in db.execute("SELECT * FROM source_sync").fetchall()}
-    live_apis=[
-        {"id":"arbeitnow","name":"Arbeitnow","coverage":"Europe-focused, includes remote positions","status":syncs.get("arbeitnow",{}).get("synced_at","not synced"),"jobs_seen":syncs.get("arbeitnow",{}).get("jobs_seen",0),"last_error":syncs.get("arbeitnow",{}).get("last_error",""),"attribution_required":True,"notice":"Public API; check provider terms before commercial use."},
-        {"id":"arbeitnow_uk","name":"Arbeitnow UK","coverage":"United Kingdom","status":syncs.get("arbeitnow_uk",{}).get("synced_at","not synced"),"jobs_seen":syncs.get("arbeitnow_uk",{}).get("jobs_seen",0),"last_error":syncs.get("arbeitnow_uk",{}).get("last_error",""),"attribution_required":True,"notice":"Public API; check provider terms before commercial use."},
-    ]
-    live_apis.extend({"id":f"greenhouse:{token}","name":f"{company} (Greenhouse)","coverage":"Public vacancies on this configured employer board","status":syncs.get(f"greenhouse:{token}",{}).get("synced_at","not synced"),"jobs_seen":syncs.get(f"greenhouse:{token}",{}).get("jobs_seen",0),"last_error":syncs.get(f"greenhouse:{token}",{}).get("last_error",""),"attribution_required":True,"notice":"Employer board token configured by the site operator."} for company,token in greenhouse_boards())
-    return {"live_apis":live_apis,"india_official_portals":GOVERNMENT_SOURCES,"india_feed_notice":"Official portals are linked directly because no open, documented, consolidated vacancy API was verified. Listings and deadlines must be checked at the issuing authority."}
+        syncs = {r["source"]: dict(r) for r in db.execute("SELECT * FROM source_sync").fetchall()}
+    live_apis = []
+    for provider in live_providers():
+        row = syncs.get(provider["id"], {})
+        synced = row.get("synced_at", "")
+        live_apis.append({"id": provider["id"], "name": provider["name"], "coverage": provider["coverage"],
+                          "status": synced if synced and not synced.startswith("1970") else "not synced",
+                          "jobs_seen": row.get("jobs_seen", 0), "last_error": row.get("last_error", ""), "attribution_required": True,
+                          "notice": "Public API; each listing links back to the board it came from."})
+    return {"live_apis": live_apis, "auto_sync": LIVE_JOBS_AUTO_SYNC, "refresh_minutes": LIVE_JOBS_REFRESH_MINUTES,
+            "india_official_portals": GOVERNMENT_SOURCES,
+            "india_feed_notice": "Official portals are linked directly because no open, documented, consolidated vacancy API was verified. Listings and deadlines must be checked at the issuing authority."}
+
+
+@app.get("/api/jobs/live")
+def live_status(since: str = Query(default="", max_length=40)):
+    """Cheap status call the job feed polls to know when new listings have arrived."""
+    now = utcnow().isoformat()
+    since_value = normalize_provider_date(since) if since.strip() else ""
+    provider_ids = [p["id"] for p in live_providers()]
+    with connect() as db:
+        syncs = {r["source"]: dict(r) for r in db.execute("SELECT * FROM source_sync").fetchall()}
+        counts = {r["source"]: r["n"] for r in db.execute(
+            "SELECT source, COUNT(*) AS n FROM jobs WHERE active=1 AND (expires_at IS NULL OR expires_at > ?) GROUP BY source", (now,)).fetchall()}
+        total = sum(counts.values())
+        new_since = db.execute("SELECT COUNT(*) FROM jobs WHERE active=1 AND (expires_at IS NULL OR expires_at > ?) AND created_at > ?",
+                               (now, since_value)).fetchone()[0] if since_value else 0
+    synced_times = [syncs[p]["synced_at"] for p in provider_ids if p in syncs and not syncs[p]["synced_at"].startswith("1970")]
+    return {
+        "auto_sync": LIVE_JOBS_AUTO_SYNC, "refresh_minutes": LIVE_JOBS_REFRESH_MINUTES, "running": _live_state["running"],
+        "last_synced_at": max(synced_times) if synced_times else "", "next_sync_at": next_live_sync_at(),
+        "total_active": total, "new_since": new_since, "server_time": now,
+        "sources": [{"id": p["id"], "name": p["name"], "active_jobs": counts.get(p["id"], 0),
+                     "synced_at": "" if syncs.get(p["id"], {}).get("synced_at", "").startswith("1970") else syncs.get(p["id"], {}).get("synced_at", ""),
+                     "last_error": syncs.get(p["id"], {}).get("last_error", "")} for p in live_providers()],
+    }
 
 
 @app.post("/api/jobs/sync")
 def sync_jobs(user: dict = Depends(current_user)):
-    results=[]
-    providers=[("arbeitnow",sync_arbeitnow),("arbeitnow_uk",lambda:sync_arbeitnow("https://www.arbeitnow.co.uk/api/job-board-api","arbeitnow_uk"))]
-    providers.extend((f"greenhouse:{token}",lambda company=company,token=token:sync_greenhouse(company,token)) for company,token in greenhouse_boards())
-    for name,fn in providers:
-        with connect() as db:
-            row=db.execute("SELECT synced_at FROM source_sync WHERE source=?",(name,)).fetchone()
-        if row:
-            last=datetime.fromisoformat(row["synced_at"])
-            if (utcnow()-last).total_seconds()<JOB_SYNC_SECONDS:
-                results.append({"source":name,"status":"cached","jobs":0,"synced_at":row["synced_at"]}); continue
-        try:
-            count=fn(); results.append({"source":name,"status":"ok","jobs":count})
-        except (urllib.error.URLError, TimeoutError, ValueError, RuntimeError) as exc:
-            with connect() as db:
-                db.execute("INSERT INTO source_sync(source,synced_at,jobs_seen,last_error) VALUES(?,?,0,?) ON CONFLICT(source) DO UPDATE SET last_error=excluded.last_error",(name,utcnow().isoformat(),str(exc)[:400]))
-            results.append({"source":name,"status":"error","message":str(exc)[:200]})
-    return {"providers":results}
+    return {"providers": run_live_sync(MANUAL_SYNC_MIN_SECONDS)}
 
 
 @app.get("/api/jobs")

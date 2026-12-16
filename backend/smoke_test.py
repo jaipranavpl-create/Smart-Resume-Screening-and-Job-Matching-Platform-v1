@@ -20,7 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.app.main import (LoginInput, compute_match, connect, evaluate_government_eligibility,
                               evaluate_private_seniority, extract_education_section, extract_experience,
                               extract_skills, check_tailored_rewrite, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
-                              resume_score_components)
+                              resume_score_components, fix_mojibake, parse_jobicy, parse_remoteok, store_feed)
 from backend.app import llm
 
 BASE = os.getenv("PATHWAY_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
@@ -108,6 +108,25 @@ def main():
     assert sum(c["max_points"] for c in score_details["score_breakdown"])==100
     assert sum(c["points"] for c in score_details["score_breakdown"])==score_details["score"]
     assert llm.resume_review_system_prompt().count("Example ")==6
+    # Live job boards: parse saved-shape payloads offline, then check upsert + retirement.
+    remoteok=parse_remoteok([{"legal":"terms"},{"id":"r1","position":"Backend Developer \u00e2\u0080\u0093 Python","company":"Acme","location":"",
+        "tags":["python","django"],"description":"<p>Build APIs with Django and PostgreSQL.</p>","url":"https://remoteok.com/remote-jobs/r1",
+        "date":"2026-12-15T05:40:20+00:00","salary_min":90000,"salary_max":120000}])
+    assert len(remoteok)==1 and remoteok[0]["title"]=="Backend Developer \u2013 Python" and remoteok[0]["location"]=="Remote"
+    assert "Django" in remoteok[0]["skills"] and remoteok[0]["salary"]=="$90,000\u2013$120,000 a year"
+    jobicy=parse_jobicy({"jobs":[{"id":11,"jobTitle":"Data Analyst","companyName":"Beta","jobGeo":"India,  APAC","jobLevel":"Entry-Level, Junior",
+        "jobType":["Full-Time"],"jobDescription":"<p>SQL and Excel reporting.</p>","url":"https://jobicy.com/jobs/11","pubDate":"2026-12-16T02:56:09+00:00",
+        "expiryDate":"2027-01-16T23:59:59+00:00"},{"id":12}]})
+    assert len(jobicy)==1 and jobicy[0]["location"]=="Remote (India, APAC)" and jobicy[0]["country"]=="India"
+    assert jobicy[0]["experience_level"]=="Entry" and jobicy[0]["employment_type"]=="Full-Time" and "SQL" in jobicy[0]["skills"]
+    assert fix_mojibake("Caf\u00e9 S\u00e3o Paulo")=="Caf\u00e9 S\u00e3o Paulo"
+    feed_source=f"smoke-feed-{RUN}"
+    store_feed(feed_source,"Smoke board",remoteok+jobicy)
+    store_feed(feed_source,"Smoke board",jobicy)
+    with connect() as db:
+        states={r["source_id"]:r["active"] for r in db.execute("SELECT source_id,active FROM jobs WHERE source=?",(feed_source,))}
+        db.execute("DELETE FROM jobs WHERE source=?",(feed_source,)); db.execute("DELETE FROM source_sync WHERE source=?",(feed_source,))
+    assert states=={"r1":0,"11":1}, states
     original_ollama_url=llm.OLLAMA_URL
     llm.OLLAMA_URL="https://example.invalid"
     try:
@@ -233,6 +252,9 @@ def main():
     assert any(j["id"] == created_job for j in request("/saved-jobs", token=ct))
     request(f"/saved-jobs/{created_job}", "DELETE", token=ct, expected=204)
     assert request("/jobs", token=None)["total"] >= 1
+    live=request("/jobs/live?since=2000-01-01T00:00:00Z", token=None)
+    assert {"auto_sync","refresh_minutes","sources","new_since","server_time"} <= set(live) and live["new_since"] >= 1
+    assert {"arbeitnow","remoteok","jobicy"} <= {s["id"] for s in live["sources"]}
     request(f"/admin/jobs/{created_job}","DELETE",token=admin_token)
     admin_job_rows=request("/admin/jobs",token=admin_token)
     assert next(item for item in admin_job_rows if item["id"]==created_job)["admin_removed"]
@@ -281,7 +303,7 @@ def main():
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
     request("/auth/me",token=ct,expected=401)
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":True},token=admin_token)
-    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, tailor-resume (+ rewrite fact-check), two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
+    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, tailor-resume (+ rewrite fact-check), live job boards (parse + retire + status), two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
 
 
 try:

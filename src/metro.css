@@ -1,0 +1,323 @@
+/* Metro-map layer: line colours on job cards, the application tracker, the alerts panel and the
+   PDF print layout. Loaded last; colours come only from theme.css tokens. */
+
+/* Quiet page background: the old green glow and grid are replaced by a flat cool surface. */
+.app-shell { background-image: none; background-color: var(--surface-2); }
+
+h1, h2, h3, .page-heading h1 { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+/* ---------- Sector lines ---------- */
+.on-private-line { --sector-line: var(--line-private); }
+.on-gov-line { --sector-line: var(--line-gov); }
+
+.feed-card.on-private-line, .feed-card.on-gov-line,
+.job-card.on-private-line, .job-card.on-gov-line,
+.jm-job-card.on-private-line, .jm-job-card.on-gov-line {
+  position: relative;
+  border-left: 4px solid var(--sector-line);
+}
+
+.sector-badge.private, .sector-badge.gov {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--sector-line, var(--line-private)) 12%, var(--surface));
+  color: var(--sector-line, var(--line-private));
+  border: 1px solid color-mix(in srgb, var(--sector-line, var(--line-private)) 35%, transparent);
+  font-weight: 700;
+}
+.sector-badge.private { --sector-line: var(--line-private); }
+.sector-badge.gov { --sector-line: var(--line-gov); }
+.sector-badge.private::before, .sector-badge.gov::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: var(--surface);
+}
+
+/* ---------- Application tracker ---------- */
+.application-card { flex-wrap: wrap; row-gap: 14px; }
+.application-card .metro-line { order: 10; flex-basis: 100%; }
+
+.metro-line {
+  --track: var(--line-private);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.metro-line.is-rejected { --track: var(--muted); grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metro-line.is-rejected .metro-stop { grid-row: 1; }
+
+.metro-stop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding-top: 2px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+/* the track between stations */
+.metro-stop::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: -50%;
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+  z-index: 0;
+}
+.metro-stop:first-child::before { display: none; }
+.metro-stop.done::before { background: var(--track); }
+
+.metro-dot {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 4px solid var(--line-strong);
+  background: var(--surface);
+}
+.metro-stop.done .metro-dot { border-color: var(--track); }
+.metro-stop.current .metro-dot { background: var(--track); box-shadow: 0 0 0 4px color-mix(in srgb, var(--track) 22%, transparent); }
+.metro-stop.terminus .metro-dot { border-color: var(--danger); background: var(--danger); border-radius: 3px; }
+.metro-stop.terminus::before { background: var(--danger); }
+
+.metro-name { font-weight: 600; color: var(--muted); }
+.metro-stop.done .metro-name { color: var(--ink); }
+.metro-stop.current .metro-name { color: var(--track); }
+.metro-stop.terminus .metro-name { color: var(--danger); }
+.metro-date { min-height: 1.2em; font-size: 12px; color: var(--faint); }
+
+/* ---------- Alerts ---------- */
+.alerts { position: relative; }
+.alerts .notification { position: relative; }
+.alerts-count {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--danger);
+  color: var(--on-brand);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.alerts-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgb(10 18 35 / 22%);
+}
+.alerts-head, .alerts-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.alerts-head { border-bottom: 1px solid var(--line); font-size: 15px; }
+.alerts-foot { border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.alerts-foot label { display: flex; align-items: center; gap: 6px; }
+.alerts-foot select { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 3px 4px; font: inherit; }
+.alerts-foot .text-link { display: inline-flex; align-items: center; gap: 4px; }
+.alerts-foot .text-link:disabled { opacity: .45; cursor: default; }
+.alerts-list { max-height: 340px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; }
+.alert-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px 9px 14px;
+  border: 0;
+  border-left: 4px solid var(--brand);
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.alert-item + .alert-item { margin-top: 2px; }
+.alert-item:hover { background: var(--surface-2); }
+.alert-item.on-private { border-left-color: var(--line-private); }
+.alert-item.on-gov { border-left-color: var(--line-gov); }
+.alert-item.on-status { border-left-color: var(--accent-text); }
+.alert-title { font-size: 14px; font-weight: 600; }
+.alert-detail { font-size: 12.5px; color: var(--muted); }
+.alerts-empty { margin: 0; padding: 16px 14px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+.theme-toggle svg { display: block; }
+
+/* ---------- Print: the resume report as a PDF ---------- */
+@media print {
+  @page { margin: 14mm; }
+  body.printing-report .sidebar,
+  body.printing-report .topbar,
+  body.printing-report footer,
+  body.printing-report button,
+  body.printing-report select,
+  body.printing-report input,
+  body.printing-report label:has(> input, > select),
+  body.printing-report .jm-filters-bar,
+  body.printing-report .jm-filters-title,
+  body.printing-report .jm-filters-controls,
+  body.printing-report .toast { display: none !important; }
+  body.printing-report, body.printing-report .app-shell { background: var(--surface) !important; }
+  body.printing-report .main-area, body.printing-report .content { margin: 0 !important; padding: 0 !important; }
+  body.printing-report .panel, body.printing-report article { box-shadow: none !important; break-inside: avoid; }
+  body.printing-report details { display: block; }
+  body.printing-report details > *:not(summary) { display: block; }
+  body.printing-report a { color: inherit; text-decoration: none; }
+}
+
+/* ---------- Tailor my resume ---------- */
+.tailor-modal { width: min(100%, 680px); }
+.tailor-company { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.tailor-body h3 { display: flex; align-items: center; gap: 7px; font: 700 15px var(--font-display); color: var(--ink); margin: 22px 0 8px; }
+.tailor-note { font-size: 13.5px; color: var(--muted); line-height: 1.55; margin: 0 0 10px; }
+.tailor-error { color: var(--danger); font-size: 14px; }
+.tailor-score { display: flex; gap: 12px; flex-wrap: wrap; }
+.tailor-score > div { flex: 1 1 180px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.tailor-score strong { font: 700 26px var(--font-display); color: var(--ink); }
+.tailor-score span { font-size: 13px; color: var(--muted); }
+.tailor-projected { border-left: 4px solid var(--line-private) !important; }
+.tailor-steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.tailor-chips span b { color: var(--ink); margin-right: 3px; }
+.tailor-rewrites { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tailor-rewrites li { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tailor-rewrites p { margin: 0; padding: 9px 12px; font-size: 14px; line-height: 1.5; display: grid; grid-template-columns: 34px 1fr; gap: 8px; }
+.tailor-rewrites p span { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 2px; }
+.tailor-before { color: var(--muted); background: var(--surface-2); }
+.tailor-after { color: var(--ink); border-top: 1px solid var(--line); }
+.tailor-after span { color: var(--line-private) !important; }
+.tailor-rewrite-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 12px 9px 54px; }
+.tailor-rewrite-foot small { color: var(--muted); font-size: 12.5px; }
+.tailor-copy { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 4px 9px; font-size: 12.5px; cursor: pointer; flex: none; }
+.tailor-copy:hover { background: var(--surface-2); }
+.tailor-missing { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tailor-missing li { display: grid; grid-template-columns: minmax(90px, 140px) 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.tailor-missing li b { color: var(--ink); }
+.tailor-missing li span { color: var(--muted); }
+.tailor-lead { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.tailor-lead li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.tailor-bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.tailor-bar i { display: block; height: 100%; background: var(--line-private); }
+.tailor-ai { margin-top: 22px; padding-top: 4px; border-top: 1px solid var(--line); }
+.tailor-ai .button { margin-top: 4px; }
+.tailor-method { margin: 18px 0 0; font-size: 12.5px; color: var(--faint); line-height: 1.5; }
+.tailor-open { height: 34px; padding: 0 11px; font-size: 13px; gap: 6px; }
+.feed-card-bottom .tailor-open { margin-left: auto; }
+.jm-job-foot { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) {
+  .tailor-missing li { grid-template-columns: 1fr; gap: 2px; }
+  .tailor-lead li { grid-template-columns: 1fr; gap: 4px; }
+  .tailor-rewrite-foot { padding-left: 12px; }
+}
+@media print { .tailor-open { display: none !important; } }
+.tailor-quote { display: block; font-style: normal; color: var(--faint); margin-top: 3px; }
+
+/* ---------- UX pass: calmer chrome, one filter panel, honest cards ---------- */
+
+/* Desktop: the dock already names the page, so the second bar becomes a quiet row of account
+   controls instead of another card. Mobile keeps the page title, where it is the only one. */
+@media (min-width: 901px) {
+  .main-area > .topbar {
+    height: 46px;
+    margin-top: 4px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .main-area > .topbar .crumb { visibility: hidden; }
+  .main-area > .content { padding-top: 18px; }
+}
+
+/* Job feed controls */
+.feed-controls { display: grid; gap: 12px; margin-bottom: 18px; }
+.feed-controls .feed-toolbar { margin: 0; align-items: center; flex-wrap: wrap; }
+.feed-controls .search-box { flex: 1 1 320px; height: 44px; }
+.feed-controls .sector-switch-bar { margin: 0; flex: none; }
+.feed-controls .feed-filter-row { margin: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.feed-controls .feed-categories { flex: 1 1 auto; min-width: 0; width: auto; }
+.feed-more-filters { position: relative; flex: none; }
+.feed-more-filters > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
+.feed-more-filters > summary::-webkit-details-marker { display: none; }
+.feed-more-filters > summary:hover { border-color: var(--line-strong); }
+.feed-more-filters[open] > summary { background: var(--surface-3); }
+.filter-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center;
+  background: var(--brand); color: var(--on-brand); font-size: 12px;
+}
+.feed-more-grid {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 6; width: min(640px, calc(100vw - 32px));
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+.feed-more-grid select {
+  width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--surface); color: var(--ink); font: 13.5px var(--font-body);
+}
+.feed-more-grid .filter-reset { grid-column: 1 / -1; justify-self: end; border: 0; background: none; color: var(--muted); font-size: 13.5px; text-decoration: underline; cursor: pointer; }
+.feed-source-note { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--faint); }
+@media (max-width: 700px) {
+  .feed-controls .feed-filter-row { flex-direction: column; align-items: stretch; }
+  .feed-controls .sector-switch-bar { width: 100%; }
+  .feed-controls .sector-switch-bar button { flex: 1; }
+  .feed-more-filters > summary { width: 100%; justify-content: center; }
+  .feed-more-grid { position: static; width: 100%; margin-top: 8px; grid-template-columns: 1fr; box-shadow: none; }
+}
+
+/* Resume insights: cards keep their own height instead of stretching into empty boxes. */
+.insight-metrics { align-items: start; }
+.insight-metric > strong small { margin-left: 4px; }
+
+/* Empty states lead somewhere. */
+.empty-state:has(> p) { flex-direction: column; gap: 14px; text-align: center; padding: 40px 24px; }
+.empty-state > p { margin: 0; max-width: 46ch; line-height: 1.6; }
+
+/* Overview cards no longer carry decorative charts; keep their height even. */
+.stat-card { min-height: 0; }
+/* Page sections animate in with transforms, which makes each one its own layer; lift the filter
+   row above the job list so the "More filters" panel is not drawn underneath it. */
+.feed-controls { position: relative; z-index: 2; }
+/* Grid children default to their content width; the category chips scroll sideways instead. */
+.feed-controls { grid-template-columns: minmax(0, 1fr); }
+.feed-controls > *, .feed-controls .feed-categories { min-width: 0; }
+.feed-layout > *, .job-feed > * { min-width: 0; }
+.job-feed { grid-template-columns: minmax(0, 1fr); }
+/* Long eligibility labels ("Add details / check official notice") drop below the title on phones. */
+@media (max-width: 560px) { .jm-job-top { flex-wrap: wrap; } .jm-job-top > div { min-width: 0; } }
+@media (max-width: 560px) {
+  .feed-card-top { flex-wrap: wrap; row-gap: 8px; }
+  .feed-card-top .feed-company { flex: 1 1 160px; min-width: 0; }
+  .feed-card-top .sector-badge { order: 5; margin-left: 52px; }
+}
+/* Sign-in notices get their own space above the form instead of touching the first label. */
+.auth-error, .auth-notice { margin: 4px 0 16px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; }
+.auth-error { background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); color: var(--ink); }
+.auth-notice { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }

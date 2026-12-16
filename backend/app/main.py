@@ -121,7 +121,7 @@ SKILLS.extend([
     "Attention to Detail", "Negotiation", "Conflict Resolution", "Mentoring", "Decision Making",
     "Presentation Skills", "Written Communication", "Verbal Communication", "Customer Success",
     "Organization", "Creativity", "Empathy", "Planning", "Problem Solving", "Work Ethic",
-    "Maintenance", "Inventory", "Editing", "System Architecture", "Documentation",
+    "Maintenance", "Inventory", "Editing", "System Architecture", "Documentation", "REST APIs",
 ])
 SKILL_ALIASES = {
     "bookkeeping": "Bookkeeping", "accounts payable": "Accounts Payable", "accounts receivable": "Accounts Receivable",
@@ -172,12 +172,56 @@ SKILL_ALIASES.update({
     "customer success": "Customer Success", "organization skills": "Organization",
     "organizational skills": "Organization", "problem-solving": "Problem Solving",
     "r language": "R Programming", "programming in r": "R Programming",
+    "rest api": "REST APIs", "restful api": "REST APIs", "restful apis": "REST APIs",
 })
 
 
 def canonical_skill(skill: str) -> str:
     key = skill.strip().casefold()
     return SKILL_ALIASES.get(key, next((s for s in SKILLS if s.casefold() == key), skill.strip().title()))
+
+
+# A skill on the left is evidence of every skill on its right: a Django developer writes Python,
+# a PostgreSQL user writes SQL. Implied skills count toward a match, and the match explains which
+# resume skill implied them. Keep entries to implications a recruiter would accept without argument.
+SKILL_IMPLIES: dict[str, tuple[str, ...]] = {
+    # Python ecosystem
+    "Django": ("Python",), "Flask": ("Python",), "FastAPI": ("Python",), "Pandas": ("Python",),
+    "Scikit-learn": ("Python", "Machine Learning"), "PyTorch": ("Python", "Deep Learning"),
+    "TensorFlow": ("Python", "Deep Learning"), "Jupyter": ("Python",), "LangChain": ("Python",),
+    "Deep Learning": ("Machine Learning",),
+    # JavaScript / TypeScript ecosystem
+    "TypeScript": ("JavaScript",), "React": ("JavaScript",), "Next.js": ("React", "JavaScript"),
+    "Vue.js": ("JavaScript",), "Angular": ("TypeScript", "JavaScript"), "Svelte": ("JavaScript",),
+    "Node.js": ("JavaScript",), "Express.js": ("Node.js", "JavaScript"), "NestJS": ("Node.js", "TypeScript"),
+    "React Native": ("React", "JavaScript"), "Redux": ("React", "JavaScript"), "jQuery": ("JavaScript",),
+    "Tailwind CSS": ("CSS",), "Bootstrap": ("CSS", "HTML"),
+    # JVM, .NET, others
+    "Spring Boot": ("Java",), "Kotlin": ("Java",), "ASP.NET": (".NET", "C#"), "Laravel": ("PHP",),
+    "Ruby on Rails": ("Ruby",), "Flutter": ("Dart",),
+    # Databases
+    "PostgreSQL": ("SQL",), "MySQL": ("SQL",), "SQLite": ("SQL",), "MariaDB": ("SQL",),
+    "BigQuery": ("SQL",), "Snowflake": ("SQL",), "Amazon Redshift": ("SQL",),
+    # Infrastructure
+    "Kubernetes": ("Docker",), "GitHub Actions": ("CI/CD", "Git"), "GitLab CI": ("CI/CD", "Git"),
+    "Jenkins": ("CI/CD",), "Tally Prime": ("Tally",),
+}
+
+
+def expand_skills(skills: list[str]) -> tuple[set[str], dict[str, str]]:
+    """Return casefolded canonical skills plus implied ones, and {implied: source} for explanations."""
+    have = {canonical_skill(s).casefold() for s in skills}
+    implied_by: dict[str, str] = {}
+    queue = [canonical_skill(s) for s in skills]
+    while queue:  # follow chains such as Next.js -> React -> JavaScript
+        source = queue.pop()
+        for target in SKILL_IMPLIES.get(source, ()):
+            key = target.casefold()
+            if key not in have:
+                have.add(key)
+                implied_by[target] = implied_by.get(source, source)
+                queue.append(target)
+    return have, implied_by
 
 
 QUALIFICATION_PATTERNS = [
@@ -382,6 +426,8 @@ def initialize_db() -> None:
             "category": "TEXT NOT NULL DEFAULT ''",
             "auth_provider": "TEXT NOT NULL DEFAULT 'password'",
             "google_sub": "TEXT NOT NULL DEFAULT ''",
+            # Existing accounts stay approved; new recruiter sign-ups are inserted with approved=0.
+            "approved": "INTEGER NOT NULL DEFAULT 1",
         }.items():
             if column not in user_columns:
                 db.execute(f"ALTER TABLE users ADD COLUMN {column} {declaration}")
@@ -623,6 +669,7 @@ def public_user(row: sqlite3.Row) -> dict[str, Any]:
         "category": row["category"] if "category" in keys else "",
         "auth_provider": (row["auth_provider"] if "auth_provider" in keys and row["auth_provider"] else "password"),
         "has_password": bool(row["password_hash"]) if "password_hash" in keys else True,
+        "approved": bool(row["approved"]) if "approved" in keys else True,
     }
 
 
@@ -643,10 +690,15 @@ def current_user(request: Request, credentials: HTTPAuthorizationCredentials | N
     return public_user(row)
 
 
+RECRUITER_PENDING_MESSAGE = "Your recruiter account is waiting for administrator approval"
+
+
 def require_roles(*roles: str):
     def check(user: dict = Depends(current_user)):
         if user["role"] not in roles:
             raise HTTPException(status_code=403, detail="Your account role cannot perform this action")
+        if user["role"] == "recruiter" and not user.get("approved", True):
+            raise HTTPException(status_code=403, detail=RECRUITER_PENDING_MESSAGE)
         return user
     return check
 
@@ -726,6 +778,10 @@ class AdminUserActiveInput(BaseModel):
     active: bool
 
 
+class AdminRecruiterApprovalInput(BaseModel):
+    approved: bool
+
+
 class AdminJobActiveInput(BaseModel):
     active: bool
 
@@ -749,6 +805,17 @@ class ParsedResumeUpdate(BaseModel):
 
 class ResumeReviewInput(BaseModel):
     target_job_id: str | None = Field(default=None, max_length=200)
+
+
+class TailorInput(BaseModel):
+    # Either a Pathway job id, or a job typed or pasted by the candidate (title/description/skills).
+    job_id: str | None = Field(default=None, max_length=200)
+    title: str = Field(default="", max_length=250)
+    company: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=8000)
+    skills: list[str] = Field(default_factory=list, max_length=60)
+    use_ai: bool = False
+    external_ai_consent: bool = False
 
 
 class AssistantHistoryMessage(BaseModel):
@@ -1337,7 +1404,7 @@ def tfidf_cosine_similarity(first: str, second: str) -> float | None:
 def compute_match(resume_text: str, resume_skills: list[str], job: dict[str, Any],
                   precomputed_semantic: float | None = None, use_precomputed: bool = False) -> dict[str, Any]:
     job_skills = job.get("skills", [])
-    norm_resume = {canonical_skill(s).casefold() for s in resume_skills}
+    norm_resume, implied_by = expand_skills(resume_skills)
     canonical_jobs = {s: canonical_skill(s) for s in job_skills}
     norm_job = {skill.casefold() for skill in canonical_jobs.values()}
     common = norm_resume & norm_job
@@ -1373,7 +1440,10 @@ def compute_match(resume_text: str, resume_skills: list[str], job: dict[str, Any
     else:
         explanation = "No structured skills were listed and there was not enough readable text to calculate a similarity score."
     matched = sorted({canonical_skill(s) for s in job_skills if canonical_skill(s).casefold() in common})
-    return {"score": score, "matched_skills": matched, "missing_skills": missing, "method": method,
+    implied = {skill: implied_by[skill] for skill in matched if skill in implied_by}
+    if implied:
+        explanation += " Counted from related experience: " + ", ".join(f"{k} (via {v})" for k, v in implied.items()) + "."
+    return {"score": score, "matched_skills": matched, "implied_skills": implied, "missing_skills": missing, "method": method,
             "skill_overlap": round(overlap * 100), "semantic_similarity": semantic_score,
             "text_similarity": round(text_similarity * 100) if text_similarity is not None else None,
             "explanation": explanation}
@@ -1811,8 +1881,9 @@ def register(payload: RegisterInput, response: Response):
     user_id = str(uuid.uuid4())
     try:
         with connect() as db:
-            db.execute("INSERT INTO users(id,email,full_name,role,password_hash,created_at) VALUES(?,?,?,?,?,?)",
-                       (user_id,email,payload.full_name.strip(),payload.role,hash_password(payload.password),utcnow().isoformat()))
+            db.execute("INSERT INTO users(id,email,full_name,role,password_hash,approved,created_at) VALUES(?,?,?,?,?,?,?)",
+                       (user_id,email,payload.full_name.strip(),payload.role,hash_password(payload.password),
+                        0 if payload.role=="recruiter" else 1,utcnow().isoformat()))
             row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
     except sqlite3.IntegrityError as exc:
         raise HTTPException(409, "An account with this email already exists") from exc
@@ -2024,8 +2095,9 @@ def upsert_google_user(sub: str, email: str, full_name: str, role: str) -> sqlit
             return db.execute("SELECT * FROM users WHERE id=?", (by_email["id"],)).fetchone()
         user_id = str(uuid.uuid4())
         db.execute(
-            "INSERT INTO users(id,email,full_name,role,password_hash,auth_provider,google_sub,created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (user_id, clean_email, display_name, safe_role, "", "google", clean_sub, utcnow().isoformat()),
+            "INSERT INTO users(id,email,full_name,role,password_hash,auth_provider,google_sub,approved,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (user_id, clean_email, display_name, safe_role, "", "google", clean_sub,
+             0 if safe_role == "recruiter" else 1, utcnow().isoformat()),
         )
         return db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
 
@@ -2553,7 +2625,7 @@ def compute_template_skill_fit(
     req_skills = list(item.get("required_skills") or [])
     pref_skills = list(item.get("preferred_skills") or [])
     all_skills = list(dict.fromkeys([*req_skills, *pref_skills]))
-    norm_resume = {canonical_skill(s).casefold() for s in resume_skills}
+    norm_resume, _implied_by = expand_skills(resume_skills)
 
     matched_req = [canonical_skill(s) for s in req_skills if canonical_skill(s).casefold() in norm_resume]
     matched_pref = [canonical_skill(s) for s in pref_skills if canonical_skill(s).casefold() in norm_resume]
@@ -2768,6 +2840,203 @@ def match_job(job_id: str, user: dict = Depends(require_roles("candidate"))):
     return result
 
 
+def resume_lines(text: str) -> list[str]:
+    """Split resume text into bullet-sized lines worth tailoring (skips headings and contact rows)."""
+    pieces = re.split(r"[\r\n]+|\s[•▪●◦·]\s|(?<=[.!?])\s+(?=[A-Z])", text or "")
+    lines, seen = [], set()
+    for piece in pieces:
+        line = re.sub(r"^[\s\-*•▪●◦·]+", "", piece).strip()
+        words = len(line.split())
+        if words < 6 or words > 60 or "@" in line or line.casefold() in seen:
+            continue
+        if re.match(r"^(skills|tools|technologies|languages)\s*:", line, re.I):
+            continue  # skill lists are handled by the keyword steps, not rewritten
+        seen.add(line.casefold())
+        lines.append(line)
+    return lines[:80]
+
+
+TAILOR_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+TAILOR_SAFE_SWAPS = {"worked on"}
+
+
+def check_tailored_rewrite(original: str, rewrite: str, resume_text: str, resume_skills: list[str],
+                           job_text: str = "") -> str:
+    """Return why an AI rewrite must be rejected, or "" when it only uses facts from the resume.
+    Fact checks run first, so a one-word fabrication is reported as such, not as "no real change"."""
+    # A rewrite may name only skills from its own line, or what those imply (Django -> Python).
+    # Borrowing skills from elsewhere on the resume misattributes work, so it is rejected too.
+    allowed, _ = expand_skills(extract_skills(original))
+    on_resume, _ = expand_skills(resume_skills)
+    invented = [s for s in extract_skills(rewrite) if canonical_skill(s).casefold() not in allowed]
+    if invented:
+        elsewhere = all(canonical_skill(s).casefold() in on_resume for s in invented)
+        return ("moves skills from another line: " if elsewhere else "adds skills not on the resume: ") + ", ".join(invented)
+    words = lambda value: {w for w in re.findall(r"[a-z][a-z0-9+#-]{3,}", value.casefold())}
+    kept = words(original) & words(rewrite)
+    if len(kept) < 0.4 * max(1, len(words(original))):
+        return "drops most of the original line"
+    # Small models paste duties from the job ad into the resume ("sourced candidates on LinkedIn").
+    implied_words = words(" ".join(allowed))  # naming Python for a Django line is allowed
+    copied = sorted((words(rewrite) - words(resume_text) - implied_words) & words(job_text))
+    if copied:
+        return "copies claims from the job ad: " + ", ".join(copied[:5])
+    known_numbers = set(TAILOR_NUMBER.findall(resume_text))
+    without_placeholders = re.sub(r"\[[^\]]{0,24}\]", "", rewrite)
+    new_numbers = [n for n in TAILOR_NUMBER.findall(without_placeholders) if n not in known_numbers]
+    if new_numbers:
+        return "adds numbers not on the resume: " + ", ".join(new_numbers)
+    if not llm._meaningfully_different(original, rewrite):
+        return "no real change"
+    return ""
+
+
+def tailor_resume_analysis(resume_text: str, resume_skills: list[str], job: dict[str, Any]) -> dict[str, Any]:
+    """Explain, step by step, how to aim this resume at one job without inventing anything."""
+    job_text = f"{job.get('title','')}\n{job.get('description','')}\n{' '.join(job.get('skills', []))}"
+    match = compute_match(resume_text, resume_skills, job)
+    semantic = match["semantic_similarity"] / 100 if match["semantic_similarity"] is not None else None
+
+    # 1. Skills the resume only shows indirectly: a Django developer who never writes "Python".
+    name_explicitly = [{"skill": skill, "via": via} for skill, via in match["implied_skills"].items()]
+    # 2. Listed skills that are missing, and what the score would be if the candidate truly has them.
+    missing = [{"skill": canonical_skill(s), "hint": skill_learn_hint(s)} for s in match["missing_skills"]]
+    projected = None
+    if missing:
+        projected = compute_match(resume_text, [*resume_skills, *match["missing_skills"]], job,
+                                  precomputed_semantic=semantic, use_precomputed=True)["score"]
+    # 3. Skills the ad mentions in its text but not in its skill list.
+    have, _ = expand_skills(resume_skills)
+    listed = {canonical_skill(s).casefold() for s in job.get("skills", [])}
+    from_description = [s for s in extract_skills(f"{job.get('title','')} {job.get('description','')}")
+                        if s.casefold() not in listed and s.casefold() not in have][:8]
+    # 4. The resume lines closest to the job, which belong near the top.
+    lines = resume_lines(resume_text)
+    if lines:
+        sims = batch_semantic_similarities(job_text, lines)
+        if any(value is None for value in sims):
+            sims = [tfidf_cosine_similarity(job_text, line) or 0.0 for line in lines]
+    else:
+        sims = []
+    ranked = sorted(zip(lines, sims), key=lambda pair: -pair[1])
+    lead_with = [{"line": line, "relevance": max(0, min(100, round(score * 100)))} for line, score in ranked[:3]]
+    weak = []
+    for line, _score in ranked[:6]:
+        for item in llm.weak_phrasing(line):
+            weak.append({"line": line, "phrase": item["mistake"], "fix": item["fix"], "reason": item["reason"]})
+    # Rewrites that need no AI and cannot add facts: name the implied skill next to the tool that
+    # proves it, and swap vague openers for stronger verbs.
+    quick_rewrites: dict[str, dict[str, Any]] = {}
+    for item in name_explicitly:
+        pattern = re.compile(r"(?<![\w.+#])" + re.escape(item["via"]) + r"(?![\w+#])", re.I)
+        for line, _score in ranked:
+            if pattern.search(line) and item["skill"].casefold() not in line.casefold():
+                current = quick_rewrites.get(line, {"original": line, "rewrite": line, "why": []})
+                current["rewrite"] = pattern.sub(lambda m: f"{item['skill']} ({m.group(0)})", current["rewrite"], count=1)
+                current["why"].append(f"names {item['skill']}, which this job lists")
+                quick_rewrites[line] = current
+                break
+    for item in weak:
+        # Only swaps that stay grammatical in any sentence ("Worked on X" -> "Built X"). "Helped the
+        # team move ..." -> "Supported the team move ..." does not, so those are listed for the
+        # candidate to reword instead.
+        if item["phrase"].casefold() not in TAILOR_SAFE_SWAPS:
+            continue
+        current = quick_rewrites.get(item["line"], {"original": item["line"], "rewrite": item["line"], "why": []})
+        current["rewrite"] = re.sub(re.escape(item["phrase"]), item["fix"], current["rewrite"], count=1)
+        current["why"].append(f"replaces the vague \"{item['phrase']}\"")
+        quick_rewrites[item["line"]] = current
+    sentence = lambda parts: (lambda s: s[:1].upper() + s[1:] + ".")("; ".join(parts))
+    quick = [{"original": r["original"], "rewrite": r["rewrite"],
+              "why": sentence(r["why"])} for r in quick_rewrites.values()
+             if r["rewrite"] != r["original"]][:4]
+    title = job.get("title") or "this role"
+    checklist = []
+    if name_explicitly:
+        checklist.append(f"Name {', '.join(i['skill'] for i in name_explicitly)} in your skills section. You show "
+                         f"{'it' if len(name_explicitly) == 1 else 'them'} through other tools, but screeners search for the exact word.")
+    if missing:
+        checklist.append(f"If you have used {', '.join(i['skill'] for i in missing[:4])}, add {'it' if len(missing) == 1 else 'them'} with a line "
+                         f"showing where. If not, don't add {'it' if len(missing) == 1 else 'them'}; the learning tips below show how to build {'it' if len(missing) == 1 else 'them'}.")
+    if lead_with:
+        checklist.append(f"Move your most relevant experience for {title} near the top (suggested lines below).")
+    if weak:
+        checklist.append("Replace vague openers such as \"" + weak[0]["phrase"] + "\" with what you built or achieved.")
+    if not job.get("skills"):
+        checklist.append("This job lists no skills, so match the wording of its description where it truthfully fits your work.")
+    if not checklist:
+        checklist.append(f"Your resume already covers what {title} asks for. Add measurable results to your top lines.")
+    return {"score": match["score"], "projected_score": projected, "method": match["method"],
+            "skill_overlap": match["skill_overlap"], "semantic_similarity": match["semantic_similarity"],
+            "matched_skills": match["matched_skills"], "name_explicitly": name_explicitly,
+            "missing_skills": missing, "description_skills": from_description, "lead_with": lead_with,
+            "weak_phrasing": weak[:4], "quick_rewrites": quick, "checklist": checklist, "explanation": match["explanation"],
+            "lines": [line for line, _ in ranked[:6]]}
+
+
+@app.post("/api/resume/tailor")
+def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
+    """Show how to aim the latest resume at one job; optional AI rewrites are fact-checked before return."""
+    with connect() as db:
+        resume = fetch_latest_resume(db, user["id"])
+        row = None
+        if payload.job_id:
+            row = db.execute("SELECT * FROM jobs WHERE id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)",
+                             (payload.job_id, utcnow().isoformat())).fetchone()
+    if row:
+        job = row_job(row)
+    else:
+        # Jobs on the Job matches page come from bundled listings, not the database, so the
+        # client sends them; candidates can also paste any job ad.
+        job = {"id": payload.job_id or "", "title": payload.title.strip(), "company": payload.company.strip(),
+               "description": payload.description.strip(),
+               "skills": list(dict.fromkeys(s.strip()[:80] for s in payload.skills if s.strip()))}
+        if not job["title"] and len(job["description"]) < 40:
+            raise HTTPException(422, "Give the job a title, or paste at least a few lines of its description")
+        if not job["skills"]:
+            job["skills"] = extract_skills(f"{job['title']} {job['description']}")
+    resume_text = resume["extracted_text"] or ""
+    skills = json.loads(resume["skills_json"] or "[]")
+    result = tailor_resume_analysis(resume_text, skills, job)
+    lines = result.pop("lines")
+    result.update({"job": {"id": job.get("id", ""), "title": job.get("title", ""), "company": job.get("company", "")},
+                   "rewrites": [], "rejected_rewrites": 0, "ai_status": "not_requested", "ai_message": ""})
+    if not payload.use_ai:
+        return result
+    if llm.requires_external_consent() and not payload.external_ai_consent:
+        raise HTTPException(428, "Confirm before sending resume text to NVIDIA hosted AI.")
+    if not lines:
+        result.update(ai_status="nothing_to_rewrite", ai_message="No experience lines were found to rewrite.")
+        return result
+    try:
+        proposals = llm.tailor_rewrites(lines, job_title=job.get("title", ""), job_description=job.get("description", ""),
+                                        job_skills=job.get("skills", []), resume_skills=skills)
+    except Exception as exc:
+        print(f"Tailor rewrites unavailable: {type(exc).__name__}")
+        result.update(ai_status="unavailable", ai_message=f"The AI model did not respond ({type(exc).__name__}). The steps above still apply.")
+        return result
+    kept, rejected, used = [], 0, set()
+    for item in proposals:
+        original = lines[item["index"]]
+        problem = check_tailored_rewrite(original, item["rewrite"], resume_text, skills,
+                                         f"{job.get('title','')} {job.get('description','')}")
+        if problem or original in used:
+            rejected += 1
+            continue
+        used.add(original)
+        # Small models describe their own edits unreliably ("Added Docker" when Docker was already
+        # there), so a placeholder gets a fixed instruction instead of the model's reason.
+        why = ("Replace the bracketed part with a true figure, or delete it." if re.search(r"\[[^\]]+\]", item["rewrite"])
+               else item["why"] or "Reworded for this job using only facts from your line.")
+        kept.append({"original": original, "rewrite": item["rewrite"], "why": why})
+    result.update(rewrites=kept[:3], rejected_rewrites=rejected, ai_status="ok",
+                  ai_message=(f"Pathway removed {rejected} AI suggestion{'s' if rejected != 1 else ''} that added facts "
+                              "not on your resume, moved facts between lines, or changed nothing." if rejected else ""))
+    if not kept:
+        result["ai_message"] = (result["ai_message"] + " " if result["ai_message"] else "") + "No safe rewrites this time; try again or edit the lines yourself."
+    return result
+
+
 @app.post("/api/jobs/{job_id}/applications", status_code=201)
 def apply_to_job(job_id: str, payload: ApplyInput, user: dict = Depends(require_roles("candidate"))):
     with connect() as db:
@@ -2789,6 +3058,8 @@ def my_applications(user: dict = Depends(current_user)):
     with connect() as db:
         if user["role"]=="candidate":
             rows=db.execute("SELECT a.*,j.title,j.company,j.location,j.apply_url,j.source FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.candidate_id=? ORDER BY a.created_at DESC",(user["id"],)).fetchall()
+        elif user["role"]=="recruiter" and not user.get("approved", True):
+            rows=[]  # pending recruiters see no applicant data until an admin approves them
         elif user["role"]=="recruiter":
             rows=db.execute("SELECT a.*,j.title,j.company,j.source,u.full_name candidate_name,u.email candidate_email FROM applications a JOIN jobs j ON j.id=a.job_id JOIN users u ON u.id=a.candidate_id WHERE j.owner_id=? ORDER BY a.created_at DESC",(user["id"],)).fetchall()
         else:
@@ -2831,6 +3102,7 @@ def recruiter_application_access(db: sqlite3.Connection, application_id: str, us
     row=db.execute("SELECT a.id,a.candidate_id,j.owner_id FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.id=?",(application_id,)).fetchone()
     if not row: raise HTTPException(404,"Application not found")
     if user["role"]=="admin": return row
+    if user["role"]=="recruiter" and not user.get("approved", True): raise HTTPException(403,RECRUITER_PENDING_MESSAGE)
     if user["role"]=="recruiter" and row["owner_id"]==user["id"]: return row
     if allow_candidate and user["role"]=="candidate" and row["candidate_id"]==user["id"]: return row
     raise HTTPException(403,"You cannot view this application")
@@ -2891,6 +3163,7 @@ def admin_metrics(user: dict = Depends(require_roles("admin"))):
                 "users_active":db.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0],
                 "candidates":db.execute("SELECT COUNT(*) FROM users WHERE role='candidate'").fetchone()[0],
                 "recruiters":db.execute("SELECT COUNT(*) FROM users WHERE role='recruiter'").fetchone()[0],
+                "recruiters_pending":db.execute("SELECT COUNT(*) FROM users WHERE role='recruiter' AND approved=0").fetchone()[0],
                 "admins":db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0],
                 "jobs_total":db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
                 "jobs_active":db.execute("SELECT COUNT(*) FROM jobs WHERE active=1").fetchone()[0],
@@ -2911,8 +3184,25 @@ def admin_metrics(user: dict = Depends(require_roles("admin"))):
 @app.get("/api/admin/users")
 def admin_users(limit: int = Query(200, ge=1, le=500), user: dict = Depends(require_roles("admin"))):
     with connect() as db:
-        rows=db.execute("SELECT id,email,full_name,role,active,created_at FROM users ORDER BY created_at DESC LIMIT ?",(limit,)).fetchall()
-    return [{**dict(row),"active":bool(row["active"])} for row in rows]
+        rows=db.execute("SELECT id,email,full_name,role,active,approved,created_at FROM users ORDER BY (CASE WHEN role='recruiter' AND approved=0 THEN 0 ELSE 1 END), created_at DESC LIMIT ?",(limit,)).fetchall()
+    return [{**dict(row),"active":bool(row["active"]),"approved":bool(row["approved"])} for row in rows]
+
+
+@app.patch("/api/admin/users/{user_id}/approval")
+def set_recruiter_approval(user_id: str, payload: AdminRecruiterApprovalInput,
+                           user: dict = Depends(require_roles("admin"))):
+    """Approve a recruiter, or revoke approval and take their open listings offline."""
+    with connect() as db:
+        target=db.execute("SELECT id,role FROM users WHERE id=?",(user_id,)).fetchone()
+        if not target:
+            raise HTTPException(404,"User not found")
+        if target["role"]!="recruiter":
+            raise HTTPException(400,"Only recruiter accounts need approval")
+        db.execute("UPDATE users SET approved=? WHERE id=?",(int(payload.approved),user_id))
+        if not payload.approved:
+            db.execute("UPDATE jobs SET active=0 WHERE owner_id=? AND active=1",(user_id,))
+    return {"id":user_id,"approved":payload.approved,
+            "message":"Recruiter approved." if payload.approved else "Recruiter approval revoked and their listings closed."}
 
 
 @app.patch("/api/admin/users/{user_id}")

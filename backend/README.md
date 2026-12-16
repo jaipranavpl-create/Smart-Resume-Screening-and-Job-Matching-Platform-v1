@@ -66,11 +66,11 @@ Install and start Ollama, then ensure the configured model is present (`ollama l
 
 ```dotenv
 OLLAMA_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.2:3b
+OLLAMA_MODEL=qwen2.5:1.5b
 LLM_TIMEOUT=120
 ```
 
-Restart the FastAPI backend after changing configuration. Supported model choices include `llama3.2:3b`, `qwen2.5:3b`, `qwen2.5:7b`, and the custom `pathway-reviewer` model below. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Ollama URLs are restricted to loopback hosts; Pathway refuses to send resume data to a remote Ollama endpoint. The score is calculated in Pathway. Ollama supplies evidence-based writing suggestions, strengths, selected-job skill keywords, and an optional revised summary. Every suggested original phrase must occur in the resume and the fix must differ meaningfully. If Ollama is unavailable, the local rule-based review remains available.
+Restart the FastAPI backend after changing configuration. The default `qwen2.5:1.5b` suits 8 GB laptops (a 3B model timed out on one). Larger choices include `llama3.2:3b`, `qwen2.5:3b`, `qwen2.5:7b`, and the custom `pathway-reviewer` model below. `GET /api/llm/health` reports Ollama connectivity and whether the configured model is installed. Ollama URLs are restricted to loopback hosts; Pathway refuses to send resume data to a remote Ollama endpoint. The score is calculated in Pathway. Ollama supplies evidence-based writing suggestions, strengths, selected-job skill keywords, and an optional revised summary. Every suggested original phrase must occur in the resume and the fix must differ meaningfully. If Ollama is unavailable, the local rule-based review remains available.
 
 The review prompt is maintained in `backend/app/prompts/resume_review.txt`. To build the custom model from the matching Modelfile:
 
@@ -87,6 +87,20 @@ Then set `OLLAMA_MODEL=pathway-reviewer` in `backend/.env` and restart FastAPI. 
 Candidates can use the AI Career Assistant page. `POST /api/assistant` uses the latest parsed resume, candidate skills, optional selected vacancy, and calculated skill gaps as context for a short Ollama chat answer. The browser keeps the visible conversation history in memory for the current page session and submits only the last 10 messages. If Ollama is unavailable, the endpoint returns a clear 503 response; the UI keeps the conversation and displays the error. Resume context is restricted to loopback Ollama by code.
 
 The Career roadmap page requires an explicitly selected vacancy. `POST /api/roadmap` retrieves free learning resources from `backend/app/resources/learning_resources.json`, adds those resources and the selected role's skill gaps to the local Ollama prompt, and validates returned skill/resource IDs. If Ollama cannot respond, Pathway builds a simple weekly plan from the same local resources. Completed task checkboxes are saved in the browser profile's local storage.
+
+## Tailor my resume to a job
+
+Candidates open **Tailor resume** on a private-sector job (Job feed or Job matches), or **Tailor to any job ad** on Job matches to paste an ad from anywhere. `POST /api/resume/tailor` compares the latest resume with that job and returns, without any AI call: the match now and the match if the missing skills were added, skills the resume shows only indirectly (Django proves Python) to name explicitly, missing skills with learning tips, the resume lines closest to the job by Sentence-BERT, vague wording, and edits that cannot add facts (`Built Django apps` -> `Built Python (Django) apps`).
+
+With `use_ai: true` the model also rewrites the most relevant lines (`app/prompts/tailor_resume.txt`). Small local models invent facts readily, so every rewrite is checked by `check_tailored_rewrite` and dropped if it names a skill that is not in its own line (or implied by it), adds a number that is not on the resume (placeholders such as `[X%]` are allowed), copies words from the job ad that are not on the resume, drops most of the original line, or changes nothing. In testing with `qwen2.5:1.5b`, most raw rewrites failed this check; the response reports how many were removed.
+
+## Matching evaluation
+
+```powershell
+.\.venv\Scripts\python.exe backend\evaluate_matching.py
+```
+
+Ranks all 14 jobs for each of 26 fictional, hand-labelled resumes in `evaluation_data/match_benchmark.json` and writes `MATCHING_EVALUATION.md`: Top-1 hit, Recall@3, nDCG@3, MRR and pairwise AUC for TF-IDF, skill overlap with and without skill implication, Sentence-BERT alone, and both production scorers; bootstrap confidence intervals; a sweep of the skill/semantic weighting with a leave-one-out check; and the top 3 jobs per resume. It uses a temporary database and runs offline in about 20 seconds once the model is cached.
 
 ## Data and files
 

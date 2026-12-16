@@ -1,0 +1,92 @@
+/* Final layout fixes, loaded after every other stylesheet. Keep this file small: it corrects
+   specific problems instead of restyling components. */
+
+/* Page header actions sit in one row instead of stacking. */
+.page-heading .page-actions,
+.page-heading .resume-heading-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The breadcrumb already names the page, so the all-caps label above each title is redundant. */
+.page-heading .section-kicker { display: none; }
+
+/* Shortlist toggle: same shape as the Details button, with a clear selected state. */
+.recruiter-detail-button.shortlist-button { cursor: pointer; }
+.recruiter-detail-button.shortlist-button.is-shortlisted {
+  background: var(--brand);
+  border-color: var(--ink);
+  color: var(--accent-text);
+}
+
+/* Government eligibility: one collapsible list instead of three repeated paragraphs. */
+.jm-elig-details {
+  margin: 10px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.jm-elig-details > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 600;
+  color: var(--ink);
+  list-style-position: inside;
+}
+.jm-elig-details[open] > summary { border-bottom: 1px solid var(--line); }
+.jm-elig-details ul { margin: 0; padding: 8px 12px; list-style: none; display: grid; gap: 6px; }
+.jm-elig-details p { margin: 0; padding: 0 12px 10px; color: var(--muted); }
+.jm-check { display: grid; grid-template-columns: 92px 1fr; gap: 8px; line-height: 1.45; color: var(--ink); }
+.jm-check b { font-weight: 600; }
+.jm-check.pass b { color: var(--go); }
+.jm-check.fail b { color: var(--danger); }
+.jm-check.check_notice b,
+.jm-check.check_profile b { color: var(--warning); }
+
+/* Visible keyboard focus everywhere. */
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .page-heading .page-actions,
+  .page-heading .resume-heading-actions { justify-content: flex-start; }
+  .jm-check { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* Job feed sidebar: a little wider so company names fit, and styled portal links. */
+@media (min-width: 1101px) {
+  .feed-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+.feed-companies-card :is(b, strong, span, small) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.gov-source-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.gov-source-list a:first-of-type { margin-top: 8px; }
+.gov-source-list a:hover { color: var(--muted); }
+.gov-source-list a svg { flex: none; color: var(--muted); }
+
+/* Admin tables: row actions side by side. */
+.admin-table td:last-child { white-space: nowrap; }
+.admin-table td:last-child .text-link { display: inline-flex; align-items: center; gap: 4px; margin-right: 14px; }
+.admin-table td:last-child .text-link:last-child { margin-right: 0; }

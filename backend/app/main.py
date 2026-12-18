@@ -149,7 +149,8 @@ SKILL_ALIASES = {
     "house wiring": "Electrical Wiring", "repair": "Troubleshooting", "maintenance": "Maintenance",
     "ppe": "PPE", "cnc": "CNC", "site supervisor": "Site Supervision", "nursing": "Patient Care",
     "icu": "Patient Care", "first aid": "First Aid", "driving license": "Driving Licence",
-    "light motor vehicle": "Driving Licence", "running": "Physical Fitness", "sports": "Physical Fitness",
+    "light motor vehicle": "Driving Licence", "long distance running": "Physical Fitness",
+    "running race": "Physical Fitness", "sports": "Physical Fitness",
     "basic maths": "Quantitative Aptitude", "mathematics": "Quantitative Aptitude", "quantitative": "Quantitative Aptitude",
     "arithmetic": "Arithmetic", "aptitude": "Logical Reasoning", "reasoning": "Logical Reasoning",
     "general knowledge": "General Awareness", "current affairs": "Current Affairs", "js": "JavaScript",
@@ -2042,6 +2043,10 @@ def _live_sync_loop() -> None:
             run_live_sync(JOB_SYNC_SECONDS)
         except Exception as exc:  # keep the scheduler alive whatever happens
             print(f"[live jobs] sync failed: {exc}")
+        try:
+            skill_demand_counts("")  # keep the all-jobs count warm; it takes a few seconds to build
+        except Exception as exc:
+            print(f"[live jobs] skill demand failed: {exc}")
         if _live_stop.wait(60):
             return
 
@@ -3202,9 +3207,8 @@ def tailor_resume_analysis(resume_text: str, resume_skills: list[str], job: dict
             "lines": [line for line, _ in ranked[:6]]}
 
 
-@app.post("/api/resume/tailor")
-def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
-    """Show how to aim the latest resume at one job; optional AI rewrites are fact-checked before return."""
+def resume_and_job(payload: "TailorInput", user: dict) -> tuple[sqlite3.Row, dict[str, Any]]:
+    """The candidate's latest resume and the job they picked: a Pathway job id, or a job the client sends."""
     with connect() as db:
         resume = fetch_latest_resume(db, user["id"])
         row = None
@@ -3212,17 +3216,23 @@ def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("cand
             row = db.execute("SELECT * FROM jobs WHERE id=? AND active=1 AND (expires_at IS NULL OR expires_at>?)",
                              (payload.job_id, utcnow().isoformat())).fetchone()
     if row:
-        job = row_job(row)
-    else:
-        # Jobs on the Job matches page come from bundled listings, not the database, so the
-        # client sends them; candidates can also paste any job ad.
-        job = {"id": payload.job_id or "", "title": payload.title.strip(), "company": payload.company.strip(),
-               "description": payload.description.strip(),
-               "skills": list(dict.fromkeys(s.strip()[:80] for s in payload.skills if s.strip()))}
-        if not job["title"] and len(job["description"]) < 40:
-            raise HTTPException(422, "Give the job a title, or paste at least a few lines of its description")
-        if not job["skills"]:
-            job["skills"] = extract_skills(f"{job['title']} {job['description']}")
+        return resume, row_job(row)
+    # Jobs on the Job matches page come from bundled listings, not the database, so the
+    # client sends them; candidates can also paste any job ad.
+    job = {"id": payload.job_id or "", "title": payload.title.strip(), "company": payload.company.strip(),
+           "description": payload.description.strip(),
+           "skills": list(dict.fromkeys(s.strip()[:80] for s in payload.skills if s.strip()))}
+    if not job["title"] and len(job["description"]) < 40:
+        raise HTTPException(422, "Give the job a title, or paste at least a few lines of its description")
+    if not job["skills"]:
+        job["skills"] = extract_skills(f"{job['title']} {job['description']}")
+    return resume, job
+
+
+@app.post("/api/resume/tailor")
+def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
+    """Show how to aim the latest resume at one job; optional AI rewrites are fact-checked before return."""
+    resume, job = resume_and_job(payload, user)
     resume_text = resume["extracted_text"] or ""
     skills = json.loads(resume["skills_json"] or "[]")
     result = tailor_resume_analysis(resume_text, skills, job)
@@ -3264,6 +3274,296 @@ def tailor_resume(payload: TailorInput, user: dict = Depends(require_roles("cand
         result["ai_message"] = (result["ai_message"] + " " if result["ai_message"] else "") + "No safe rewrites this time; try again or edit the lines yourself."
     return result
 
+
+# ---------- Application kit: cover letter and interview prep ----------
+
+def _join_words(items: list[str]) -> str:
+    items = [i for i in items if i]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _as_sentence(line: str) -> str:
+    line = line.strip().rstrip(";,")
+    return line if line.endswith((".", "!", "?")) else line + "."
+
+
+ACTION_START = re.compile(r"^(?:[A-Z][a-z]+ed|Built|Led|Wrote|Ran|Made|Won|Taught|Drove|Sold|Grew|Set up|Cut|Kept|Shipped)\b")
+
+
+def evidence_lines(analysis: dict[str, Any], limit: int = 3) -> list[str]:
+    """The closest resume lines to the job, preferring ones that describe work ("Built ...") over summaries."""
+    ranked = [item["line"] for item in analysis["lead_with"]] + [l for l in analysis["lines"] if l not in
+                                                                    {i["line"] for i in analysis["lead_with"]}]
+    work = [line for line in ranked if ACTION_START.match(line)]
+    return (work + [line for line in ranked if line not in work])[:limit]
+
+
+def draft_cover_letter(name: str, job: dict[str, Any], analysis: dict[str, Any], resume_skills: list[str]) -> str:
+    """A cover letter built only from facts on the resume: matched skills, years and the closest lines."""
+    title = job.get("title") or "this"
+    company = job.get("company") or ""
+    matched = analysis["matched_skills"][:4]
+    shown = matched or resume_skills[:4]
+    opening = f"I would like to apply for the {title} role" + (f" at {company}." if company else ".")
+    if matched:
+        opening += f" My resume shows hands-on work with {_join_words(shown)}, which this role asks for."
+    elif shown:
+        opening += f" My skills include {_join_words(shown)}."
+    lines = evidence_lines(analysis)
+    body = ""
+    if lines:
+        body = "Some of my work that fits this role:\n" + "\n".join(f"- {_as_sentence(line)}" for line in lines)
+    closing = (f"I would welcome the chance to talk about how this experience could help {company or 'your team'}. "
+               "Thank you for considering my application.")
+    greeting = f"Dear {company} hiring team," if company else "Dear Hiring Manager,"
+    parts = [greeting, opening, body, closing, f"Kind regards,\n{name}"]
+    return "\n\n".join(p for p in parts if p)
+
+
+# Words a letter may use about how someone works without claiming a tool or qualification.
+LETTER_SOFT_SKILLS = {"writing", "problem solving", "communication", "teamwork", "collaboration", "leadership",
+                      "time management", "attention to detail", "adaptability", "critical thinking", "ownership",
+                      "mentoring", "presentation", "organisation", "organization", "planning"}
+
+
+def check_cover_letter(letter: str, draft: str, resume_text: str, resume_skills: list[str], name: str) -> str:
+    """Return why an AI-polished letter must be rejected, or "" when it only uses facts from the resume."""
+    allowed, _ = expand_skills([*resume_skills, *extract_skills(draft)])
+    invented = [s for s in sorted(prose_skills(letter)) if canonical_skill(s).casefold() not in allowed
+                and canonical_skill(s).casefold() not in LETTER_SOFT_SKILLS]
+    if invented:
+        return "it added skills that are not on your resume: " + ", ".join(invented[:4])
+    known = set(TAILOR_NUMBER.findall(resume_text)) | set(TAILOR_NUMBER.findall(draft))
+    new_numbers = [n for n in TAILOR_NUMBER.findall(letter) if n not in known]
+    if new_numbers:
+        return "it added numbers that are not on your resume: " + ", ".join(new_numbers[:4])
+    if re.search(r"\[[^\]]*\]", letter):
+        return "it left placeholders to fill in"
+    if name and name.split()[0].casefold() not in letter.casefold():
+        return "it dropped your name"
+    words = len(letter.split())
+    if words < 90 or words > 420:
+        return f"it was {'too short' if words < 90 else 'too long'} ({words} words)"
+    return ""
+
+
+@app.post("/api/resume/cover-letter")
+def cover_letter(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
+    """Draft a cover letter for one job from resume facts; optional AI polish is fact-checked before return."""
+    resume, job = resume_and_job(payload, user)
+    resume_text = resume["extracted_text"] or ""
+    skills = json.loads(resume["skills_json"] or "[]")
+    analysis = tailor_resume_analysis(resume_text, skills, job)
+    name = (user.get("full_name") or "").strip() or "Your name"
+    draft = draft_cover_letter(name, job, analysis, skills)
+    result = {"job": {"id": job.get("id", ""), "title": job.get("title", ""), "company": job.get("company", "")},
+              "letter": draft, "draft": draft, "score": analysis["score"],
+              "facts_used": {"skills": analysis["matched_skills"][:4], "lines": evidence_lines(analysis)},
+              "ai_status": "not_requested", "ai_message": ""}
+    if not payload.use_ai:
+        return result
+    if llm.requires_external_consent() and not payload.external_ai_consent:
+        raise HTTPException(428, "Confirm before sending resume text to NVIDIA hosted AI.")
+    try:
+        polished = llm.polish_cover_letter(draft, name=name, job_title=job.get("title", ""), company=job.get("company", ""),
+                                           job_description=job.get("description", ""), resume_skills=skills,
+                                           lines=analysis["lines"])
+    except Exception as exc:
+        print(f"Cover letter AI unavailable: {type(exc).__name__}")
+        result.update(ai_status="unavailable", ai_message=f"The AI model did not respond ({type(exc).__name__}). The draft above only uses facts from your resume.")
+        return result
+    problem = check_cover_letter(polished, draft, resume_text, skills, name)
+    if problem:
+        result.update(ai_status="rejected", ai_message=f"Pathway kept the plain draft because {problem}. Try again or edit the draft yourself.")
+        return result
+    result.update(letter=polished, ai_status="ok",
+                  ai_message="AI reworded the draft. Pathway checked it adds no skills or numbers that are not on your resume.")
+    return result
+
+
+EXAM_TOPICS = {"quantitative aptitude", "logical reasoning", "general awareness", "current affairs", "arithmetic",
+               "english", "physical fitness", "typing", "general knowledge", "hindi"}
+
+
+def _line_showing(skill: str, lines: list[str]) -> str:
+    """The resume line that best evidences a skill, by name or through a tool that implies it."""
+    key = canonical_skill(skill).casefold()
+    for line in lines:
+        if re.search(r"(?<![\w.+#])" + re.escape(skill) + r"(?![\w+#])", line, re.I):
+            return line
+    for line in lines:
+        shown, _ = expand_skills(extract_skills(line))
+        if key in shown:
+            return line
+    return ""
+
+
+def interview_questions(job: dict[str, Any], analysis: dict[str, Any], resume_text: str) -> list[dict[str, str]]:
+    """Likely interview questions for one job, each with a tip grounded in the candidate's own resume."""
+    title = job.get("title") or "this role"
+    company = job.get("company") or "this employer"
+    lines = evidence_lines(analysis, limit=12) + resume_lines(resume_text)
+    lead = lines[0] if lines else ""
+    questions = [
+        {"group": "About you", "question": "Walk me through your background.",
+         "tip": ("Keep it to two minutes and finish on why this role is the next step. Start from your closest work: "
+                 f"\u201c{lead}\u201d" if lead else "Keep it to two minutes: what you studied, what you've built, and why this role is the next step.")},
+        {"group": "About you", "question": f"Why do you want to work as {title} at {company}?",
+         "tip": "Name one thing from the job ad that matches work you've done, and one thing you want to learn there."},
+    ]
+    exam = [s for s in job.get("skills", []) if canonical_skill(s).casefold() in EXAM_TOPICS]
+    matched = [s for s in analysis["matched_skills"] if s.casefold() not in EXAM_TOPICS]
+    for skill in matched[:4]:
+        evidence = _line_showing(skill, lines)
+        questions.append({"group": "Skills you have", "question": f"Tell me about a time you used {skill}.",
+                          "tip": (f"Base your story on this resume line: \u201c{evidence}\u201d " if evidence else
+                                  f"Your resume lists {skill} but no example; prepare one. ") +
+                                 "Say the problem, what you did, and the result."})
+    for item in analysis["missing_skills"][:3]:
+        if item["skill"].casefold() in EXAM_TOPICS:
+            continue
+        questions.append({"group": "Gaps to prepare for", "question": f"This role uses {item['skill']}. How would you get up to speed?",
+                          "tip": f"Be honest that it's new to you, then name a related tool you know and a plan. {item['hint']}"})
+    for skill in exam[:4]:
+        questions.append({"group": "Exam topics", "question": f"Prepare for the {canonical_skill(skill)} section.",
+                          "tip": skill_learn_hint(skill)})
+    questions += [
+        {"group": "Behaviour", "question": "Tell me about a problem you solved that others found hard.",
+         "tip": "Use the STAR order: situation, task, what you did, result. Pick a different example from your skills answers."},
+        {"group": "Behaviour", "question": "Describe a time you disagreed with a teammate or manager.",
+         "tip": "Show you listened, explained your view with facts, and agreed on a way forward. End with what you learned."},
+        {"group": "Your questions", "question": "Do you have any questions for us?",
+         "tip": "Always ask one or two, such as: what would success look like in the first three months, and how does the team review work?"},
+    ]
+    return questions
+
+
+@app.post("/api/resume/interview-prep")
+def interview_prep(payload: TailorInput, user: dict = Depends(require_roles("candidate"))):
+    """Likely questions for one job, with tips that point back to the candidate's own resume lines."""
+    resume, job = resume_and_job(payload, user)
+    resume_text = resume["extracted_text"] or ""
+    skills = json.loads(resume["skills_json"] or "[]")
+    analysis = tailor_resume_analysis(resume_text, skills, job)
+    return {"job": {"id": job.get("id", ""), "title": job.get("title", ""), "company": job.get("company", "")},
+            "score": analysis["score"], "matched_skills": analysis["matched_skills"],
+            "missing_skills": [i["skill"] for i in analysis["missing_skills"]],
+            "questions": interview_questions(job, analysis, resume_text)}
+
+
+# ---------- Skills in demand across live jobs ----------
+
+_skill_demand_cache: dict[str, tuple[str, dict[str, Any]]] = {}
+SKILL_DEMAND_CACHE_SECONDS = 10 * 60
+# Job boards tag listings with departments and work modes ("Sales", "Remote"); these are not skills.
+DEMAND_IGNORED_TAGS = {"remote", "engineering", "software development", "software engineering", "backend", "frontend",
+                       "full stack", "management", "design", "finance", "operations", "support", "business", "it",
+                       "other", "admin", "senior", "junior", "lead", "manager", "executive"}
+# Skill aliases that are also everyday English words ("we go further", "express interest", "quantitative
+# research"); in free text they say nothing about skills.
+AMBIGUOUS_PROSE_TERMS = {"go", "express", "sports", "quantitative", "reasoning", "mathematics", "aptitude", "running",
+                         "spring", "swift", "rust", "r", "c", "presentation", "repair", "wiring", "pos"}
+# Skills about how someone works or which field they work in, rather than a tool or method.
+GENERAL_SKILLS = {"sales", "marketing", "collaboration", "leadership", "communication", "research", "planning",
+                  "documentation", "customer success", "organization", "problem solving", "recruitment", "networking",
+                  "writing", "creativity", "decision making", "mentoring", "teamwork", "customer service", "negotiation",
+                  "attention to detail", "presentation skills", "stakeholder management", "empathy", "verbal communication",
+                  "time management", "adaptability", "critical thinking", "customer care", "customer handling",
+                  "conflict resolution", "copywriting", "inventory", "physical fitness", "maintenance", "troubleshooting",
+                  "teaching", "tutoring", "candidate sourcing", "product strategy", "business development", "accounting"}
+
+
+@lru_cache(maxsize=1)
+def _prose_skill_matcher() -> tuple[re.Pattern[str], dict[str, str]]:
+    terms: dict[str, str] = {}
+    for skill in SKILLS:
+        terms[skill.lower()] = skill
+    for alias in SKILL_ALIASES:
+        terms.setdefault(alias.lower(), canonical_skill(alias))
+    for word in AMBIGUOUS_PROSE_TERMS:
+        terms.pop(word, None)
+    alternation = "|".join(sorted(map(re.escape, terms), key=len, reverse=True))
+    return re.compile(r"(?<![a-z0-9+#])(" + alternation + r")(?![a-z0-9+#])"), terms
+
+
+def prose_skills(text: str) -> set[str]:
+    """Skills named in free text such as a job description or letter. One combined pattern, so it is fast
+    enough for thousands of jobs, and it skips aliases that are also everyday words."""
+    pattern, terms = _prose_skill_matcher()
+    return {terms[m] for m in pattern.findall((text or "").lower())}
+
+
+@lru_cache(maxsize=1)
+def skill_vocabulary() -> frozenset[str]:
+    """Every skill name Pathway recognises, case-folded."""
+    return frozenset({s.casefold() for s in SKILLS} | {canonical_skill(a).casefold() for a in SKILL_ALIASES})
+
+
+def skill_demand_counts(role: str = "") -> dict[str, Any]:
+    """How many active jobs ask for each skill, optionally only jobs whose title contains `role`."""
+    key = role.casefold()
+    cached = _skill_demand_cache.get(key)
+    now = utcnow()
+    if cached and (now - datetime.fromisoformat(cached[0])).total_seconds() < SKILL_DEMAND_CACHE_SECONDS:
+        return cached[1]
+    sql = "SELECT title, description, skills_json FROM jobs WHERE active=1 AND (expires_at IS NULL OR expires_at>?)"
+    params: list[Any] = [now.isoformat()]
+    if key:
+        sql += " AND title LIKE ? ESCAPE '\\'"
+        params.append("%" + re.sub(r"([%_\\])", r"\\\1", role) + "%")
+    counts: dict[str, int] = {}
+    labels: dict[str, str] = {}
+    total = 0
+    with connect() as db:
+        vocab = skill_vocabulary()
+        for title, description, raw in db.execute(sql, params):
+            try:
+                tags = json.loads(raw or "[]")
+            except ValueError:
+                tags = []
+            # Job boards store department tags, so skills come from the ad's text; tags count only
+            # when they name a real skill (government notices list exam topics this way).
+            seen = prose_skills(f"{title}\n{(description or '')[:4000]}")
+            seen |= {c for c in (canonical_skill(t) for t in tags if isinstance(t, str) and t.strip())
+                     if c.casefold() in vocab and c.casefold() not in DEMAND_IGNORED_TAGS}
+            if not seen:
+                continue
+            total += 1
+            for skill in seen:
+                counts[skill.casefold()] = counts.get(skill.casefold(), 0) + 1
+                labels.setdefault(skill.casefold(), skill)
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:120]
+    value = {"jobs_with_skills": total, "computed_at": now.isoformat(),
+             "skills": [{"skill": labels[k], "jobs": n} for k, n in top]}
+    if len(_skill_demand_cache) > 50:
+        _skill_demand_cache.clear()
+    _skill_demand_cache[key] = (now.isoformat(), value)
+    return value
+
+
+@app.get("/api/insights/skill-demand")
+def skill_demand(role: str = Query(default="", max_length=80), limit: int = Query(default=20, ge=5, le=40),
+                 user: dict = Depends(current_user)):
+    """The skills live jobs ask for most, marked against the signed-in candidate's latest resume."""
+    data = skill_demand_counts(role.strip())
+    have: set[str] = set()
+    if user["role"] == "candidate":
+        with connect() as db:
+            row = db.execute("SELECT skills_json FROM resumes WHERE user_id=? ORDER BY created_at DESC LIMIT 1",
+                             (user["id"],)).fetchone()
+        if row:
+            have, _ = expand_skills(json.loads(row["skills_json"] or "[]"))
+    total = max(data["jobs_with_skills"], 1)
+    kind_of = lambda skill: "general" if skill.casefold() in GENERAL_SKILLS else "technical"
+    items = [{**item, "share": round(100 * item["jobs"] / total, 1), "have": item["skill"].casefold() in have,
+              "kind": kind_of(item["skill"])} for item in data["skills"]]
+    items = ([i for i in items if i["kind"] == "technical"][:limit] + [i for i in items if i["kind"] == "general"][:limit])
+    missing = [{"skill": i["skill"], "jobs": i["jobs"], "hint": skill_learn_hint(i["skill"])}
+               for i in items if not i["have"] and i["kind"] == "technical"][:5]
+    return {"role": role.strip(), "jobs_with_skills": data["jobs_with_skills"], "computed_at": data["computed_at"],
+            "has_resume": bool(have), "skills": items, "top_missing": missing}
 
 @app.post("/api/jobs/{job_id}/applications", status_code=201)
 def apply_to_job(job_id: str, payload: ApplyInput, user: dict = Depends(require_roles("candidate"))):

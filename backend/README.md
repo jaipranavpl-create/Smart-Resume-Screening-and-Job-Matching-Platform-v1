@@ -94,6 +94,15 @@ Candidates open **Tailor resume** on a private-sector job (Job feed or Job match
 
 With `use_ai: true` the model also rewrites the most relevant lines (`app/prompts/tailor_resume.txt`). Small local models invent facts readily, so every rewrite is checked by `check_tailored_rewrite` and dropped if it names a skill that is not in its own line (or implied by it), adds a number that is not on the resume (placeholders such as `[X%]` are allowed), copies words from the job ad that are not on the resume, drops most of the original line, or changes nothing. In testing with `qwen2.5:1.5b`, most raw rewrites failed this check; the response reports how many were removed.
 
+The button is labelled **Prepare to apply**, and the same dialog has two more tabs:
+
+- **Cover letter**: `POST /api/resume/cover-letter` (same body as tailor) drafts a letter from resume facts only: the candidate's name, the job skills the resume shows, and up to three resume lines closest to the job, preferring lines that describe work (`Built ...`) over summaries. The letter is editable, can be copied or downloaded, and on jobs posted on Pathway it can be sent as the application's cover note. With `use_ai: true` the model rewrites it (`app/prompts/cover_letter.txt`); `check_cover_letter` keeps the plain draft if the rewrite names a tool or skill not on the resume (soft skills such as communication are allowed), adds a number, leaves placeholders, drops the candidate's name, or falls outside 90-420 words.
+- **Interview prep**: `POST /api/resume/interview-prep` returns likely questions grouped as About you, Skills you have, Gaps to prepare for, Exam topics (government jobs), Behaviour and Your questions. Each tip points to the resume line that best shows the skill, or gives a learning plan for a missing one. No AI call.
+
+## Skills employers ask for
+
+`GET /api/insights/skill-demand?role=&limit=` counts how many active jobs ask for each skill, optionally only jobs whose title contains `role`, and marks the ones on the candidate's latest resume. Job boards tag listings with departments ("Sales", "Remote"), so skills are read from each ad's title and description with one combined pattern (`prose_skills`, about 4 seconds for 5,000 jobs) that skips aliases which are also everyday words ("go", "express"). Skills are split into technical and general (communication, sales). Results are cached for 10 minutes, and the background sync loop keeps the all-jobs count warm. Shown on **Resume insights**.
+
 ## Matching evaluation
 
 ```powershell

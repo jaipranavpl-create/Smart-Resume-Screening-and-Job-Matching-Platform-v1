@@ -270,3 +270,70 @@ body { -webkit-font-smoothing: antialiased; }
 /* Older filter buttons hard-coded a white fill; follow the theme instead. */
 .app-shell .filter-button { background: var(--surface); border-color: var(--line); color: var(--muted); border-radius: var(--radius-sm); }
 .app-shell .filter-button:hover { background: var(--surface-2); color: var(--ink); }
+
+/* ---------- Application kit (cover letter, interview prep) and skills in demand ---------- */
+/* Older rules paint modal and editor fields white, which hides light text in dark mode. */
+.modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea), .parsed-fields-grid :is(input, textarea) { background: var(--surface); color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kit-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 14px 0 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.kit-tabs::-webkit-scrollbar { display: none; }
+.kit-tabs button { appearance: none; border: 0; background: none; color: var(--muted); font: 500 14px var(--font-body); padding: 9px 12px 9px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; border-radius: 0; }
+.kit-tabs button:hover { color: var(--ink); }
+.kit-tabs button.selected { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.kit-tabs button:focus-visible { outline: 2px solid var(--info); outline-offset: -2px; border-radius: 4px; }
+.kit-tabs.small { margin: 4px 0 12px; }
+.kit-tabs.small button { font-size: 13px; padding: 7px 10px 8px; }
+.kit-panel { display: grid; gap: 10px; }
+.kit-panel .tailor-note b { color: var(--ink); font-weight: 600; }
+.kit-letter-label { font-size: 13px; font-weight: 600; color: var(--ink); margin: 0; }
+.kit-letter { width: 100%; min-height: 300px; resize: vertical; font: 400 14.5px/1.6 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 14px 16px; box-sizing: border-box; }
+.kit-letter:focus { outline: 2px solid var(--info); outline-offset: 1px; }
+.kit-letter-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); }
+.kit-letter-meta .text-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.kit-ai-note.rejected, .kit-ai-note.unavailable { border-left: 3px solid var(--warning); padding-left: 10px; }
+.kit-ai-note.ok { border-left: 3px solid var(--go); padding-left: 10px; }
+.kit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 4px; }
+.kit-actions .button { display: inline-flex; align-items: center; gap: 6px; }
+.kit-actions .button-dark { margin-left: auto; }
+.kit-applied { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--go); font-weight: 600; font-size: 14px; }
+.kit-prep-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.kit-prep-head .button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.kit-progress { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.kit-progress span { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.kit-progress i { display: block; height: 100%; background: var(--go); border-radius: 3px; transition: width .25s ease; }
+.kit-group h3 { font: 600 13px var(--font-body); color: var(--muted); margin: 14px 0 6px; }
+.kit-question { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--surface); }
+.kit-question summary { cursor: pointer; padding: 11px 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); list-style-position: inside; }
+.kit-question summary:focus-visible { outline: 2px solid var(--info); outline-offset: -2px; border-radius: 8px; }
+.kit-question[open] summary { border-bottom: 1px solid var(--line); }
+.kit-question p { margin: 0; padding: 10px 14px 4px; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+.kit-question label.kit-ready { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; padding: 8px 14px 12px; margin: 0; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.kit-question label.kit-ready input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--go); }
+.kit-question.is-ready { border-left: 3px solid var(--go); }
+
+.skill-demand { padding: 22px 24px; margin-bottom: 18px; }
+.skill-demand-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.skill-demand-head h2 { margin: 2px 0 4px; font: 600 20px var(--font-display); color: var(--ink); }
+.skill-demand-head p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.skill-demand-search { display: flex; gap: 6px; }
+.skill-demand-search input { width: 220px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 400 14px var(--font-body); }
+.skill-demand-search .button { display: inline-flex; align-items: center; gap: 5px; }
+.demand-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.demand-list li { display: grid; grid-template-columns: minmax(110px, 190px) 1fr 52px 128px; align-items: center; gap: 12px; padding: 5px 0; font-size: 13.5px; }
+.demand-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demand-bar { height: 8px; }
+.demand-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--faint); }
+.demand-list li.have .demand-bar i { background: var(--go); }
+.demand-count { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.demand-have { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; }
+.demand-list li.have .demand-name { font-weight: 600; }
+.demand-missing h3 { font: 600 14px var(--font-body); color: var(--ink); margin: 18px 0 6px; }
+@media (max-width: 600px) {
+  .demand-list li { grid-template-columns: minmax(90px, 1fr) 1fr 44px; }
+  .demand-have { grid-column: 1 / -1; margin-top: -4px; }
+  .demand-have:empty { display: none; }
+  .skill-demand { padding: 18px 16px; }
+  .skill-demand-search, .skill-demand-search input { width: 100%; }
+  .kit-actions .button-dark, .kit-applied { margin-left: 0; }
+  .kit-prep-head { flex-direction: column; }
+}

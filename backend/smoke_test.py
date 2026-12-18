@@ -20,7 +20,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.app.main import (LoginInput, compute_match, connect, evaluate_government_eligibility,
                               evaluate_private_seniority, extract_education_section, extract_experience,
                               extract_skills, check_tailored_rewrite, hash_password, jwt_secret_is_strong, login, login_rate_key, make_token, utcnow,
-                              resume_score_components, fix_mojibake, parse_jobicy, parse_remoteok, store_feed)
+                              resume_score_components, fix_mojibake, parse_jobicy, parse_remoteok, store_feed,
+                              check_cover_letter, prose_skills)
 from backend.app import llm
 
 BASE = os.getenv("PATHWAY_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
@@ -233,6 +234,28 @@ def main():
     assert "Django" in [item["skill"] for item in pasted["missing_skills"]] and pasted["projected_score"] > pasted["score"], pasted
     request("/resume/tailor", "POST", {"description": "too short"}, token=ct, expected=422)
     request("/resume/tailor", "POST", {"job_id": created_job}, token=rt, expected=403)
+    # Application kit: a fact-only cover letter, and interview questions tied to resume lines.
+    letter = request("/resume/cover-letter", "POST", {"job_id": created_job}, token=ct)
+    assert letter["letter"] == letter["draft"] and letter["ai_status"] == "not_requested", letter
+    assert "Kind regards" in letter["letter"] and all(s in letter["letter"] for s in letter["facts_used"]["skills"]), letter
+    request("/resume/cover-letter", "POST", {"job_id": created_job}, token=rt, expected=403)
+    prep = request("/resume/interview-prep", "POST", {"job_id": created_job}, token=ct)
+    groups = {q["group"] for q in prep["questions"]}
+    assert {"About you", "Behaviour", "Your questions"} <= groups and all(q["tip"] for q in prep["questions"]), prep
+    if prep["matched_skills"]:
+        assert "Skills you have" in groups, prep
+    request("/resume/interview-prep", "POST", {"description": "too short"}, token=ct, expected=422)
+    # The letter fact-check: no new tools or numbers, soft skills are fine, "express" is not Express.js.
+    draft = "Dear team,\n\nI built Django apps.\n\nKind regards,\nAsha Rao"
+    body = "Dear team, I would like to express my interest in this role. " + "I built Django apps with care and good communication. " * 12 + "Kind regards, Asha Rao"
+    assert check_cover_letter(body, draft, "Built Django apps", ["Django"], "Asha Rao") == "", check_cover_letter(body, draft, "Built Django apps", ["Django"], "Asha Rao")
+    assert "Kubernetes" in check_cover_letter(body + " I also ran Kubernetes.", draft, "Built Django apps", ["Django"], "Asha Rao")
+    assert "numbers" in check_cover_letter(body + " I served 500 users.", draft, "Built Django apps", ["Django"], "Asha Rao")
+    assert prose_skills("we go further and express ideas in Python") == {"Python"}
+    assert "Physical Fitness" not in extract_skills("Running Docker containers and running tests in CI")
+    demand = request("/insights/skill-demand?limit=10", token=ct)
+    assert {"jobs_with_skills", "skills", "top_missing", "has_resume"} <= set(demand) and demand["has_resume"], demand
+    assert all(item["kind"] in {"technical", "general"} and "have" in item for item in demand["skills"]), demand
     # The fact-check that guards AI rewrites: nothing new may be added to a resume line.
     line = "Built Django apps for an e-commerce startup."
     assert check_tailored_rewrite(line, "Built Python (Django) apps for an e-commerce startup.", line, ["Django"], "Python developer") == ""
@@ -303,7 +326,7 @@ def main():
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":False},token=admin_token)
     request("/auth/me",token=ct,expected=401)
     request(f"/admin/users/{candidate['user']['id']}","PATCH",{"active":True},token=admin_token)
-    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, tailor-resume (+ rewrite fact-check), live job boards (parse + retire + status), two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
+    print(f"Backend smoke check passed: auth, admin metrics/moderation, role access, DOCX parsing, editable parsed fields, resume review ({review['review_source']}, score {review['score']}/100), match, tailor-resume (+ rewrite fact-check), cover letter + interview prep, skills in demand, live job boards (parse + retire + status), two job lists (seniority + gov eligibility), applications, recruiter ranking, and saved jobs.")
 
 
 try:

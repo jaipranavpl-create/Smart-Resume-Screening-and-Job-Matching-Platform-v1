@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, ClipboardCheck, Copy, FileDown, ListChecks, Monitor, Moon, ScanSearch, Sun, WandSparkles, X } from 'lucide-react';
 import { api } from './api.js';
+import { CoverLetterPanel, InterviewPrepPanel } from './kit.jsx';
 
 /* ---------- Theme: light / dark / follow system ---------- */
 
@@ -262,19 +263,24 @@ function RewriteList({ items }) {
  * Shows how to aim the candidate's latest resume at one job. `job` is a job object, or null to
  * let the candidate paste any job ad. Every suggestion reuses facts already on the resume.
  */
-export function TailorModal({ job, onClose }) {
+function jobBody(target) {
+  return { job_id: target.id || null, title: target.title || '', company: target.company || '',
+    description: (target.description || '').slice(0, 8000), skills: (target.skills || []).slice(0, 60) };
+}
+
+const KIT_TABS = [['tailor', 'Tailor resume'], ['letter', 'Cover letter'], ['prep', 'Interview prep']];
+
+export function TailorModal({ job, onClose, onApply, initialTab = 'tailor' }) {
   const [draft, setDraft] = useState({ title: '', company: '', description: '' });
   const [target, setTarget] = useState(job);
+  const [tab, setTab] = useState(initialTab);
+  const body = useMemo(() => (target ? jobBody(target) : null), [target]);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [needConsent, setNeedConsent] = useState(false);
 
   const request = async (useAi, consent = false) => {
-    const body = target
-      ? { job_id: target.id || null, title: target.title || '', company: target.company || '',
-          description: (target.description || '').slice(0, 8000), skills: (target.skills || []).slice(0, 60) }
-      : { title: draft.title, company: draft.company, description: draft.description.slice(0, 8000), skills: [] };
     setBusy(useAi ? 'ai' : 'analysis'); setError('');
     try {
       const data = await api('/resume/tailor', { method: 'POST', body: JSON.stringify({ ...body, use_ai: useAi, external_ai_consent: consent }) });
@@ -305,12 +311,22 @@ export function TailorModal({ job, onClose }) {
       <section className="modal tailor-modal" role="dialog" aria-modal="true" aria-labelledby="tailor-title">
         <div className="modal-head">
           <div>
-            <div className="section-kicker">Tailor my resume</div>
+            <div className="section-kicker">Prepare for this job</div>
             <h2 id="tailor-title">{target ? target.title || 'Pasted job' : 'Tailor to any job ad'}</h2>
             {target?.company && <p className="tailor-company">{target.company}</p>}
           </div>
           <button className="icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
+
+        {target && (
+          <div className="kit-tabs" role="tablist" aria-label="Prepare for this job">
+            {KIT_TABS.map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {target && tab === 'letter' && <CoverLetterPanel body={body} jobTitle={target.title} onApply={onApply} />}
+        {target && tab === 'prep' && <InterviewPrepPanel body={body} />}
 
         {!target && (
           <form onSubmit={submitPasted}>
@@ -324,6 +340,7 @@ export function TailorModal({ job, onClose }) {
           </form>
         )}
 
+        {tab === 'tailor' && <>
         {target && busy === 'analysis' && !r && <div className="local-review-loading" role="status"><span className="review-spinner" />Comparing your resume with this job…</div>}
         {error && <p className="tailor-error" role="alert">{error}</p>}
 
@@ -388,6 +405,7 @@ export function TailorModal({ job, onClose }) {
             <p className="tailor-method">{r.explanation}</p>
           </div>
         )}
+        </>}
       </section>
     </div>
   );

@@ -291,6 +291,38 @@ def tailor_rewrites(lines: list[str], *, job_title: str, job_description: str, j
     return clean
 
 
+@lru_cache(maxsize=1)
+def cover_letter_system_prompt() -> str:
+    return (Path(__file__).resolve().parent / "prompts" / "cover_letter.txt").read_text(encoding="utf-8")
+
+
+def polish_cover_letter(draft: str, *, name: str, job_title: str, company: str, job_description: str,
+                        resume_skills: list[str], lines: list[str]) -> str:
+    """Ask the model to improve a fact-only cover letter draft. The caller must check the result
+    against the resume, because small models add skills and numbers that are not there."""
+    context = {"job_title": job_title[:250], "company": company[:200], "job_description": job_description[:2500],
+               "candidate_name": name[:120], "resume_skills": resume_skills[:60],
+               "resume_lines": [line[:400] for line in lines[:5]], "draft": draft[:4000]}
+    if AI_PROVIDER == "ollama":
+        payload = _request_json(f"{OLLAMA_URL}/api/generate", method="POST", timeout=LLM_TIMEOUT,
+            payload={"model": OLLAMA_MODEL, "system": cover_letter_system_prompt(),
+                     "prompt": json.dumps(context, ensure_ascii=False), "stream": False, "format": "json",
+                     "options": {"temperature": 0.3, "num_predict": 700}})
+        response = payload.get("response")
+        if not isinstance(response, str):
+            raise ValueError("Ollama returned no letter")
+        value = json.loads(response)
+    else:
+        value = _json_from_response(_nvidia_chat([
+            {"role": "system", "content": cover_letter_system_prompt()},
+            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+        ], max_tokens=700, temperature=0.3))
+    letter = value.get("letter") if isinstance(value, dict) else None
+    if not isinstance(letter, str) or not letter.strip():
+        raise ValueError("AI returned no letter")
+    return letter.strip()[:4000]
+
+
 def _request_json(url: str, *, method: str = "GET", payload: dict[str, Any] | None = None,
                   timeout: int = HEALTH_TIMEOUT) -> dict[str, Any]:
     _require_local_ollama(url)
